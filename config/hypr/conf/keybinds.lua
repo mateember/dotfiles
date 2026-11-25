@@ -112,5 +112,11 @@ hl.bind("switch:on:Lid Switch", function()
 end, { locked = true })
 
 hl.bind("switch:off:Lid Switch", function()
+    -- Re-enable the panel, then force DPMS on and restore the cursor. Re-adding the
+    -- output alone can leave it dark if DPMS was off (hypridle screen-off / lid-close),
+    -- so the explicit dpms enable is what actually wakes the screen on lid open.
+    -- hl.dsp.* builds a dispatcher action rather than running it, so shell out to
+    -- hyprctl dispatch (Lua form) the same way hypridle's after_sleep_cmd does.
     hl.monitor({ output = "eDP-1", mode = "2880x1800@120", position = "0x0", scale = 2, vrr = 1 })
+    hl.exec_cmd("hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\", output = \"eDP-1\" })'; ~/.config/hypr/scripts/reassert-cursor.sh")
 end, { locked = true })
