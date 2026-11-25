@@ -3,7 +3,7 @@
 #
 #   start  create headless output REMOTE at the Moonlight client's resolution/FPS, to the right of
 #          the laptop panel, focus it, and hold a systemd inhibitor (idle/sleep/lid) while streaming
-#   stop   remove REMOTE, restore the laptop panel if the lid is open, release the inhibitor
+#   stop   re-enable the laptop panel, remove REMOTE, release the inhibitor
 #   vnc    like start, without the inhibitor (for manual/VNC use)
 #
 # The laptop panel stays on while streaming; closing the lid only turns it off (keybinds.lua).
@@ -36,16 +36,6 @@ INHIBIT_PID="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/sunshine-inhibit.pid"
 hypr() { timeout 3 hyprctl "$@" >/dev/null; }
 
 output_exists() { timeout 3 hyprctl monitors all | grep -q "^Monitor ${OUTPUT} "; }
-
-lid_open() {
-    local f
-    for f in /proc/acpi/button/lid/*/state; do
-        [ -r "$f" ] || continue
-        grep -q open "$f"
-        return
-    done
-    return 0 # no lid info: assume open
-}
 
 create_output() {
     output_exists && hypr output remove "$OUTPUT"
@@ -91,8 +81,10 @@ case "${1:-}" in
         echo "Started: ${OUTPUT} ${WIDTH}x${HEIGHT}@${FPS} at ${POSITION} (no inhibitor)."
         ;;
     stop)
+        # Re-enable the laptop panel first, even with the lid closed, so Hyprland never has zero
+        # outputs. With the lid closed, logind then suspends, and the panel is ready on resume.
+        hypr eval "$LAPTOP_MONITOR"
         output_exists && hypr output remove "$OUTPUT"
-        lid_open && hypr eval "$LAPTOP_MONITOR"
         stop_inhibitor
         echo "Stopped: ${OUTPUT} removed."
         ;;
