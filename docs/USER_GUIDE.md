@@ -107,6 +107,7 @@ qs -p ~/.config/quickshell/lock.qml ipc call lock <lock|lockForSleep|wakeFromSle
 | Keybind | Action | Description |
 |---|---|---|
 | `SUPER + Q` | Close Window | Closes the active window. |
+| `ALT + Tab` / `ALT + SHIFT + Tab` | Switch Latest Window (MRU) | Switches to the most recently focused window across all workspaces and monitors; hold `ALT` and tap `Tab` / `SHIFT + Tab` to cycle further back in MRU order. |
 | `SUPER + V` | Toggle Floating | Switches window between floating and tiled. |
 | `SUPER + M` | Exit Session | Stops the UWSM session cleanly (or exits Hyprland directly). |
 | `SUPER + P` | Pseudotile | Toggles pseudotiling (dwindle layout). |

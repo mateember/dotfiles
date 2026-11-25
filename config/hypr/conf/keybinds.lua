@@ -76,6 +76,215 @@ hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "r" }))
 hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "u" }))
 hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "d" }))
 
+-- Global MRU Alt+Tab switcher (switches across all workspaces and monitors).
+-- Quick Alt+Tab toggles between the two latest windows; holding Alt and pressing
+-- Tab / Shift+Tab cycles further back in MRU order without polluting MRU with
+-- intermediate stepped-over windows.
+local mru_windows = {}
+local alt_tab = { active = false, list = {}, index = 1, gen = 0 }
+
+local function normalize_addr(addr)
+    local a = tostring(addr or ""):lower()
+    if a == "" then return "" end
+    if not a:match("^0x") then a = "0x" .. a end
+    return a
+end
+
+local function is_alt_tab_eligible(w)
+    if not w or not w.mapped or w.hidden then return false end
+    if tostring(w.class or "") == "xwaylandvideobridge" then return false end
+    local ws = w.workspace
+    if not ws or not ws.id then return false end
+    if ws.id > 0 then return true end
+    local ok, sp = pcall(hl.get_active_special_workspace)
+    return ok and sp and sp.id == ws.id or false
+end
+
+local function mru_promote(addr)
+    if addr == "" then return end
+    for i = #mru_windows, 1, -1 do
+        if mru_windows[i] == addr then
+            table.remove(mru_windows, i)
+        end
+    end
+    table.insert(mru_windows, 1, addr)
+end
+
+local function mru_remove(addr)
+    if addr == "" then return end
+    for i = #mru_windows, 1, -1 do
+        if mru_windows[i] == addr then
+            table.remove(mru_windows, i)
+        end
+    end
+end
+
+local function seed_mru()
+    local wins = {}
+    for _, w in ipairs(hl.get_windows()) do
+        if is_alt_tab_eligible(w) then
+            local fhid = tonumber(w.focus_history_id)
+            if not fhid or fhid < 0 then fhid = math.huge end
+            wins[#wins + 1] = { addr = normalize_addr(w.address), fhid = fhid }
+        end
+    end
+    table.sort(wins, function(a, b) return a.fhid < b.fhid end)
+    mru_windows = {}
+    for _, item in ipairs(wins) do
+        mru_windows[#mru_windows + 1] = item.addr
+    end
+end
+
+local function build_mru_snapshot()
+    local live = {}
+    local live_list = {}
+    for _, w in ipairs(hl.get_windows()) do
+        if is_alt_tab_eligible(w) then
+            local addr = normalize_addr(w.address)
+            local fhid = tonumber(w.focus_history_id)
+            if not fhid or fhid < 0 then fhid = math.huge end
+            live[addr] = true
+            live_list[#live_list + 1] = { addr = addr, fhid = fhid }
+        end
+    end
+    table.sort(live_list, function(a, b) return a.fhid < b.fhid end)
+
+    local ordered = {}
+    local seen = {}
+    local cur = hl.get_active_window()
+    local cur_addr = (cur and is_alt_tab_eligible(cur)) and normalize_addr(cur.address) or ""
+    if cur_addr ~= "" and live[cur_addr] then
+        ordered[#ordered + 1] = cur_addr
+        seen[cur_addr] = true
+    end
+    for _, addr in ipairs(mru_windows) do
+        if live[addr] and not seen[addr] then
+            ordered[#ordered + 1] = addr
+            seen[addr] = true
+        end
+    end
+    for _, item in ipairs(live_list) do
+        if not seen[item.addr] then
+            ordered[#ordered + 1] = item.addr
+            seen[item.addr] = true
+        end
+    end
+    mru_windows = ordered
+    local snap = {}
+    for i = 1, #ordered do snap[i] = ordered[i] end
+    return snap
+end
+
+local function focus_window_anywhere(addr)
+    local sel = "address:" .. addr
+    local w = hl.get_window(sel)
+    if not w then return false end
+    if w.workspace and w.workspace.id and w.workspace.id > 0 then
+        local cur_ws = hl.get_active_workspace()
+        if not cur_ws or cur_ws.id ~= w.workspace.id then
+            hl.dispatch(hl.dsp.focus({ workspace = w.workspace.id }))
+        end
+    end
+    hl.dispatch(hl.dsp.focus({ window = sel }))
+    return true
+end
+
+local function alt_is_down()
+    return hl.is_key_down("Alt_L") or hl.is_key_down("Alt_R")
+end
+
+local function finish_alt_tab()
+    local landed = alt_tab.list[alt_tab.index]
+    local cur = hl.get_active_window()
+    if cur and is_alt_tab_eligible(cur) then
+        landed = normalize_addr(cur.address)
+    end
+    alt_tab.active = false
+    alt_tab.list = {}
+    alt_tab.index = 1
+    if landed and landed ~= "" then
+        mru_promote(landed)
+    end
+end
+
+local function watch_alt_release(gen)
+    hl.timer(function()
+        if not alt_tab.active or alt_tab.gen ~= gen then return end
+        if not alt_is_down() then
+            finish_alt_tab()
+            return
+        end
+        watch_alt_release(gen)
+    end, { timeout = 20, type = "oneshot" })
+end
+
+local function step_alt_tab(dir)
+    if not alt_tab.active then
+        local snap = build_mru_snapshot()
+        if #snap == 0 then return end
+        local cur = hl.get_active_window()
+        local cur_addr = cur and normalize_addr(cur.address) or ""
+        local start_idx
+        if cur_addr == snap[1] then
+            if #snap < 2 then return end
+            start_idx = (dir > 0) and 2 or #snap
+        else
+            start_idx = (dir > 0) and 1 or #snap
+        end
+        alt_tab.active = true
+        alt_tab.list = snap
+        alt_tab.index = start_idx
+        alt_tab.gen = alt_tab.gen + 1
+        focus_window_anywhere(snap[start_idx])
+        if alt_is_down() then
+            watch_alt_release(alt_tab.gen)
+        else
+            finish_alt_tab()
+        end
+        return
+    end
+
+    -- Still holding Alt: prune any closed windows and step through the snapshot.
+    local i = 1
+    while i <= #alt_tab.list do
+        if not hl.get_window("address:" .. alt_tab.list[i]) then
+            table.remove(alt_tab.list, i)
+            if i < alt_tab.index then
+                alt_tab.index = alt_tab.index - 1
+            elseif i == alt_tab.index and alt_tab.index > #alt_tab.list then
+                alt_tab.index = #alt_tab.list
+            end
+        else
+            i = i + 1
+        end
+    end
+    if #alt_tab.list == 0 then
+        finish_alt_tab()
+        return
+    end
+    alt_tab.index = ((alt_tab.index - 1 + dir) % #alt_tab.list) + 1
+    focus_window_anywhere(alt_tab.list[alt_tab.index])
+end
+
+seed_mru()
+hl.on("window.active", function(w)
+    if not alt_tab.active and w and is_alt_tab_eligible(w) then
+        mru_promote(normalize_addr(w.address))
+    end
+end)
+hl.on("window.close", function(w)
+    if w and w.address then mru_remove(normalize_addr(w.address)) end
+end)
+hl.on("window.destroy", function(w)
+    if w and w.address then mru_remove(normalize_addr(w.address)) end
+end)
+
+_G.hcs_alt_tab_next = function() step_alt_tab(1) end
+_G.hcs_alt_tab_prev = function() step_alt_tab(-1) end
+
+hl.bind("ALT + Tab", _G.hcs_alt_tab_next, { description = "Switch to latest window (across workspaces & monitors)" })
+hl.bind("ALT + SHIFT + Tab", _G.hcs_alt_tab_prev, { description = "Switch to previous window in MRU order" })
+
 for i = 1, 10 do
     local key = i % 10 -- workspace 10 on key 0
     hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))
