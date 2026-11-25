@@ -85,7 +85,61 @@ Singleton {
         else Hyprland.dispatch("workspace " + selector);
     }
 
+    // Focus a monitor by name (e.g. "eDP-1", "DP-1", "REMOTE").
+    function focusMonitor(monName: string) {
+        if (!monName) return;
+        if (root.lua) Hyprland.dispatch("hl.dsp.focus({ monitor = " + luaValue(monName) + " })");
+        else Hyprland.dispatch("focusmonitor " + monName);
+    }
+
+    // Focus a workspace on a specific monitor. When creating a brand-new workspace on an
+    // unfocused monitor, focus the monitor first so Hyprland creates the workspace there.
+    function focusWorkspaceOnMonitor(wsId: int, monName: string, isNew: bool) {
+        if (!isNew || !monName) {
+            root.focusWorkspace(wsId);
+            return;
+        }
+        if (root.lua) {
+            Quickshell.execDetached([
+                "hyprctl", "eval",
+                "hl.dispatch(hl.dsp.focus({ monitor = " + luaValue(monName) + " })); "
+                + "hl.dispatch(hl.dsp.focus({ workspace = " + wsId + " }))"
+            ]);
+        } else {
+            Hyprland.dispatch("focusmonitor " + monName);
+            Hyprland.dispatch("workspace " + wsId);
+        }
+    }
+
     property var _pendingWindow: null
+    property var _pendingSwitch: null
+
+    function switchToWorkspace(wsId: int, monName, isNew) {
+        root._pendingWindow = null;
+        root._pendingSwitch = { type: "workspace", wsId: wsId, monName: String(monName ?? ""), isNew: Boolean(isNew) };
+        root.closeOverview();
+        switchAfterCloseTimer.restart();
+    }
+
+    function switchToMonitor(monName: string) {
+        if (!monName) return;
+        root._pendingWindow = null;
+        root._pendingSwitch = { type: "monitor", monName: monName };
+        root.closeOverview();
+        switchAfterCloseTimer.restart();
+    }
+
+    Timer {
+        id: switchAfterCloseTimer
+        interval: 30
+        onTriggered: {
+            const p = root._pendingSwitch;
+            root._pendingSwitch = null;
+            if (!p) return;
+            if (p.type === "monitor") root.focusMonitor(p.monName);
+            else if (p.type === "workspace") root.focusWorkspaceOnMonitor(p.wsId, p.monName, p.isNew);
+        }
+    }
 
     function focusWindow(addr: string) {
         const w = "address:" + normalizeAddress(addr);
@@ -113,6 +167,7 @@ Singleton {
         const addr = t.address || t.lastIpcObject?.address || "";
         const wl = t.wayland ?? null;
         const needsWsSwitch = wsId > 0 && (Hyprland.focusedWorkspace?.id ?? 0) !== wsId;
+        root._pendingSwitch = null;
         root._pendingWindow = { wsId: wsId, addr: addr, wl: wl, switchWs: needsWsSwitch };
         root.closeOverview();
         if (needsWsSwitch) wsBeforeFocusTimer.restart();
@@ -164,17 +219,31 @@ Singleton {
         return "hl.dispatch(hl.dsp.focus({ window = " + selectorLit + " }))";
     }
 
-    // Runs Lua via hyprctl eval, then restores the previously focused window/workspace.
-    // When a window left the previous workspace, restore that workspace instead of following it.
+    // Runs Lua via hyprctl eval, then restores all monitors' active workspaces and the previously
+    // focused window/workspace. When a window left the previous workspace, restore that workspace
+    // instead of following it.
     function _runWithPreservedFocus(innerLua: string, movedAddr: string, onDone) {
+        const restoreOtherMons =
+            "for _, _m in ipairs(hl.get_monitors()) do "
+            + "local _old = prev_mon_ws[_m.name]; "
+            + "if _old and _m.active_workspace and _m.active_workspace.id ~= _old "
+            + "and (not prev_ws or _old ~= prev_ws.id) then "
+            + "hl.dispatch(hl.dsp.focus({ monitor = _m.name })); "
+            + "hl.dispatch(hl.dsp.focus({ workspace = _old })) "
+            + "end end; ";
         const restore =
-            "if prev and prev_ws and hl.get_window('address:' .. prev.address) "
+            restoreOtherMons
+            + "if prev and prev_ws and hl.get_window('address:' .. prev.address) "
             + (movedAddr ? ("and prev.address:lower() ~= " + luaValue(movedAddr) + " ") : "")
             + "then " + root._luaFocus("'address:' .. prev.address") + " "
             + "elseif prev_ws then hl.dispatch(hl.dsp.focus({ workspace = prev_ws.id })) end";
         const script =
             "local prev = hl.get_active_window(); "
             + "local prev_ws = hl.get_active_workspace(); "
+            + "local prev_mon_ws = {}; "
+            + "for _, _m in ipairs(hl.get_monitors()) do "
+            + "if _m.active_workspace and _m.active_workspace.id and _m.active_workspace.id > 0 then "
+            + "prev_mon_ws[_m.name] = _m.active_workspace.id end end; "
             + innerLua + "; "
             + restore;
         root._actionQueue.push({ script: script, onDone: onDone ?? null });
@@ -224,20 +293,52 @@ Singleton {
 
     property var _pendingPlacement: null
 
-    // Moves a window in Overview across workspaces and/or into a scrolling column index.
-    // Phase 1 moves it to the workspace / expels it from its stack; phase 2 re-reads real
-    // positions and issues the exact number of swapcol steps.
-    function placeWindowInOverview(addr: string, srcWsId: int, dstWsId: int, targetCol: int, expelDir: string) {
+    // Moves a window in Overview across monitors/workspaces and/or into a scrolling column index.
+    // When moving to a newly created workspace on another monitor (dstIsNew + dstMonName), also
+    // moves that workspace onto dstMonName. Phase 1 moves/expels; phase 2 re-reads real positions
+    // and issues the exact number of swapcol steps.
+    function placeWindowInOverview(addr: string, srcWsId: int, dstWsId: int, targetCol: int, expelDir: string, dstMonName, dstIsNew) {
         const normAddr = normalizeAddress(addr).toLowerCase();
-        if (!root.lua || targetCol < 0 || root.layout !== "scrolling") {
+        const monName = String(dstMonName ?? "");
+        const needWsMove = Boolean(dstIsNew) && monName.length > 0;
+
+        if (!root.lua) {
             if (srcWsId !== dstWsId) root.moveWindowToWorkspace(normAddr, dstWsId, false);
+            if (needWsMove) Hyprland.dispatch("moveworkspacetomonitor " + dstWsId + " " + monName);
             overviewRefreshTimer.restart();
             return;
         }
+
         const wLit = luaValue("address:" + normAddr);
+        const monLit = luaValue(monName);
+
+        if (targetCol < 0 || root.layout !== "scrolling") {
+            if (srcWsId === dstWsId && !needWsMove) {
+                overviewRefreshTimer.restart();
+                return;
+            }
+            if (needWsMove) {
+                let inner = "";
+                if (srcWsId !== dstWsId)
+                    inner += "hl.dispatch(hl.dsp.window.move({ window = " + wLit + ", workspace = " + dstWsId + ", follow = false })); ";
+                inner += "local _w = hl.get_window(" + wLit + "); "
+                    + "if not _w or not _w.monitor or _w.monitor.name ~= " + monLit + " then "
+                    + "hl.dispatch(hl.dsp.workspace.move({ workspace = " + dstWsId + ", monitor = " + monLit + " })) end";
+                root._runWithPreservedFocus(inner, srcWsId !== dstWsId ? normAddr : "", null);
+            } else {
+                root.moveWindowToWorkspace(normAddr, dstWsId, false);
+                overviewRefreshTimer.restart();
+            }
+            return;
+        }
+
         let phase1 = "";
         if (srcWsId !== dstWsId)
             phase1 += "hl.dispatch(hl.dsp.window.move({ window = " + wLit + ", workspace = " + dstWsId + ", follow = false })); ";
+        if (needWsMove)
+            phase1 += "local _w = hl.get_window(" + wLit + "); "
+                + "if not _w or not _w.monitor or _w.monitor.name ~= " + monLit + " then "
+                + "hl.dispatch(hl.dsp.workspace.move({ workspace = " + dstWsId + ", monitor = " + monLit + " })) end; ";
         if (expelDir)
             phase1 += root._luaFocus(wLit) + "; hl.dispatch(hl.dsp.layout(" + luaValue("consume_or_expel " + expelDir) + ")); ";
         const placement = { addr: normAddr, wsId: dstWsId, want: targetCol, moved: srcWsId !== dstWsId };

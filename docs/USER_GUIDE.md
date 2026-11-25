@@ -87,7 +87,7 @@ qs -p ~/.config/quickshell/lock.qml ipc call lock <lock|lockForSleep|wakeFromSle
 | Keybind | Action | Description |
 |---|---|---|
 | `SUPER + Space` | **App Launcher** | Search apps, evaluate math (`=`), run commands (`>`), search emojis (`:`), or open shell applets (`!`). |
-| `SUPER + Tab` / `SUPER + W` | **Overview** | Niri-style vertical stack of workspaces with horizontal window strips, live previews, search filter, drag-and-drop reordering across/inside workspaces, and close/move controls. |
+| `SUPER + Tab` / `SUPER + W` | **Overview** | Niri-style workspace overview showing all active monitors side-by-side (or a centered stack on single monitor), with live previews, cross-monitor search filter, drag-and-drop reordering across monitors/workspaces/columns (including monitor headers and per-monitor new workspaces), keyboard navigation (`Alt+←/→` between monitors), and close/move controls. |
 | `SUPER + ,` (Comma) | **Quick Settings** | Control center dropdown with quick tiles, volume/brightness sliders, and media controls. |
 | `SUPER + N` | **Notification Center** | Notification history, Do Not Disturb toggle, and media playback card. |
 | `SUPER + .` (Period) | **Emoji Picker** | Opens the launcher directly in `:` emoji mode; Enter types and copies the emoji. |
