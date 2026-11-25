@@ -9,6 +9,6 @@ for f in /proc/acpi/button/lid/*/state; do
     grep -q open "$f" || exit 0
     break
 done
-timeout 3 hyprctl eval 'hl.monitor({ output = "eDP-1", mode = "2880x1800@120", position = "0x0", scale = 2, vrr = 1 })' >/dev/null 2>&1
+timeout 3 hyprctl eval 'hl.monitor({ output = "eDP-1", disabled = false, mode = "2880x1800@120", position = "0x0", scale = 2, vrr = 1 })' >/dev/null 2>&1
 timeout 3 hyprctl dispatch 'hl.dsp.dpms({ action = "enable" })' >/dev/null 2>&1
 exec "$(dirname "$0")/reassert-cursor.sh"

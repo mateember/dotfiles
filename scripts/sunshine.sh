@@ -29,7 +29,7 @@ FPS="${SUNSHINE_CLIENT_FPS:-60}"
 
 # Right of the laptop panel (2880x1800 @ scale 2 = 1440 logical px wide, at 0x0).
 POSITION="1440x0"
-LAPTOP_MONITOR='hl.monitor({ output = "eDP-1", mode = "2880x1800@120", position = "0x0", scale = 2, vrr = 1 })'
+LAPTOP_MONITOR='hl.monitor({ output = "eDP-1", disabled = false, mode = "2880x1800@120", position = "0x0", scale = 2, vrr = 1 })'
 
 INHIBIT_PID="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/sunshine-inhibit.pid"
 

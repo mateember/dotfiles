@@ -326,6 +326,6 @@ hl.bind("switch:off:Lid Switch", function()
     -- so the explicit dpms enable is what actually wakes the screen on lid open.
     -- hl.dsp.* builds a dispatcher action rather than running it, so shell out to
     -- hyprctl dispatch (Lua form) the same way hypridle's after_sleep_cmd does.
-    hl.monitor({ output = "eDP-1", mode = "2880x1800@120", position = "0x0", scale = 2, vrr = 1 })
+    hl.monitor({ output = "eDP-1", disabled = false, mode = "2880x1800@120", position = "0x0", scale = 2, vrr = 1 })
     hl.exec_cmd("hyprctl dispatch 'hl.dsp.dpms({ action = \"enable\", output = \"eDP-1\" })'; ~/.config/hypr/scripts/reassert-cursor.sh")
 end, { locked = true })
