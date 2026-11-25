@@ -451,12 +451,9 @@ Singleton {
     // ---- Sunshine Headless Virtual Display ----
 
     function toggleSunshineVirtualDisplay() {
-        if (root.sunshineActive) {
-            Quickshell.execDetached(["hyprctl", "output", "remove", "REMOTE"]);
-        } else {
-            Quickshell.execDetached(["sh", "-c",
-                "hyprctl output create headless REMOTE && sleep 0.25 && hyprctl eval 'hl.monitor({ output = \"REMOTE\", mode = \"1920x1080@60\", position = \"auto\", scale = 1 })'"]);
-        }
+        // Same script Sunshine uses as prep-cmd (~/dotfiles/scripts/sunshine.sh); `vnc` = no inhibitor.
+        const script = Quickshell.env("HOME") + "/.scripts/sunshine.sh";
+        Quickshell.execDetached([script, root.sunshineActive ? "stop" : "vnc"]);
         monRefreshDelay.restart();
     }
 

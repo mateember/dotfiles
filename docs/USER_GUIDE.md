@@ -240,7 +240,8 @@ The top panel ([`Bar.qml`](file:///home/mate/dotfiles/config/quickshell/bar/Bar.
 - **Utility Scripts** ([`scripts/`](file:///home/mate/dotfiles/scripts), linked to `~/.scripts/`):
   - [`tlpmodes.sh`](file:///home/mate/dotfiles/scripts/tlpmodes.sh): switches or cycles `low-power` / `balanced` / `performance` (used by Quickshell's `PowerProfile`).
   - [`bingpaper.sh`](file:///home/mate/dotfiles/scripts/bingpaper.sh): downloads today's 4K Bing wallpaper into `~/Pictures/BingWallpaper`.
-  - [`sunshine.sh`](file:///home/mate/dotfiles/scripts/sunshine.sh): creates/removes a headless `REMOTE` Hyprland output for Sunshine/VNC streaming.
+  - [`sunshine.sh`](file:///home/mate/dotfiles/scripts/sunshine.sh): Sunshine virtual monitor (prep-cmd of the Sunshine apps in `~/Nix/hosts/matevono/sunshine.nix`). `start` creates a headless `REMOTE` Hyprland output at the Moonlight client's resolution/FPS right of the laptop panel and holds a systemd `idle:sleep:handle-lid-switch` inhibitor; `stop` removes it, restores `eDP-1` if the lid is open, and releases the inhibitor; `vnc` is `start` without the inhibitor (used by the Settings toggle). While `REMOTE` exists, closing the lid only disables `eDP-1` instead of suspending.
+    - Usage: `systemctl --user start sunshine` (not autostarted), pair Moonlight via `https://localhost:47990`, connect to `matevono.local`/LAN IP or the Tailscale IP, and launch **Desktop**.
 
 ---
 
