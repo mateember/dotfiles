@@ -5,9 +5,12 @@ import Quickshell.Io
 // Reusable atomic JSON state store backed by FileView.
 // Encapsulates atomicWrites, optional debounced saves, passiveMode gating,
 // and watchChanges with automatic self-write echo suppression.
-Item {
+//
+// NOTE: `loaded()` intentionally carries no `var` parameter because Qt 6 QML
+// marshals `var` signal args through QVariantList/QVariantMap, breaking
+// `Array.isArray()`. Callers read pure JS values via `store.json()`.
+Scope {
     id: root
-    visible: false
 
     required property string path
     property int debounceMs: 0
@@ -19,12 +22,18 @@ Item {
     property bool ready: false
     property bool loadedFromFile: false
 
+    property string _rawText: ""
     property var _pendingPayload: undefined
     property bool _hasPending: false
     property bool _ignoreNextChange: false
 
-    signal loaded(var data)
+    signal loaded()
     signal loadFailed()
+
+    function json() {
+        if (root._rawText === "") return null;
+        return JSON.parse(root._rawText);
+    }
 
     function scheduleSave(payload) {
         if (root.passiveMode) return;
@@ -48,7 +57,9 @@ Item {
             root._ignoreNextChange = true;
             echoTimer.restart();
         }
-        store.setText(root.pretty ? JSON.stringify(data, null, 2) : JSON.stringify(data));
+        const serialized = root.pretty ? JSON.stringify(data, null, 2) : JSON.stringify(data);
+        root._rawText = serialized;
+        store.setText(serialized);
     }
 
     function reload() {
@@ -84,9 +95,11 @@ Item {
         }
         onLoaded: {
             try {
-                const parsed = JSON.parse(text());
+                const raw = text();
+                JSON.parse(raw);
+                root._rawText = raw;
                 root.loadedFromFile = true;
-                root.loaded(parsed);
+                root.loaded();
             } catch (e) {
                 console.warn("JsonStore: failed to parse", root.path, e);
             }

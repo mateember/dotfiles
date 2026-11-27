@@ -114,7 +114,8 @@ Singleton {
         id: store
         path: root.stateFile
         pretty: false
-        onLoaded: saved => {
+        onLoaded: {
+            const saved = store.json();
             if (!Array.isArray(saved)) return;
             const byId = {};
             for (const d of root.defaultItems) byId[d.id] = d;

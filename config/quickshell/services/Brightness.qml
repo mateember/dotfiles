@@ -54,7 +54,8 @@ Singleton {
         id: kbdStore
         path: Quickshell.statePath("kbd-backlight.json")
         pretty: false
-        onLoaded: j => {
+        onLoaded: {
+            const j = kbdStore.json();
             if (!j || typeof j !== "object") return;
             kbdState.level = j.level ?? 0;
             kbdState.lastOn = j.lastOn ?? 1;

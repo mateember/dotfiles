@@ -893,8 +893,8 @@ Singleton {
         watchChanges: true
         echoSuppressMs: 450
         passiveMode: root.passiveMode
-        onLoaded: data => {
-            root.applyLoadedData(data);
+        onLoaded: {
+            root.applyLoadedData(store.json());
             root.ready = true;
         }
         onLoadFailed: {

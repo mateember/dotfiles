@@ -73,7 +73,8 @@ Singleton {
         id: store
         path: root.stateFile
         debounceMs: 150
-        onLoaded: d => {
+        onLoaded: {
+            const d = store.json();
             if (!d || typeof d !== "object") return;
             if (d.enabled !== undefined) root.enabled = Boolean(d.enabled);
             if (d.volume !== undefined) root.volume = Math.max(0.1, Math.min(1.0, Number(d.volume) || 0.45));

@@ -266,7 +266,8 @@ Singleton {
     JsonStore {
         id: configStore
         path: root.stateFile
-        onLoaded: d => {
+        onLoaded: {
+            const d = configStore.json();
             if (!d || typeof d !== "object") return;
             if (typeof d.interval === "number" && d.interval >= 500) root.interval = d.interval;
             if (typeof d.netInBits === "boolean") root.netInBits = d.netInBits;

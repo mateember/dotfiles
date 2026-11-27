@@ -176,7 +176,8 @@ Singleton {
         watchChanges: true
         echoSuppressMs: 400
         passiveMode: root.passiveMode
-        onLoaded: d => {
+        onLoaded: {
+            const d = store.json();
             if (d && typeof d === "object") {
                 if (d.howdyEnabled !== undefined) root.howdyEnabled = Boolean(d.howdyEnabled);
                 if (d.customGreeting !== undefined) root.customGreeting = String(d.customGreeting);

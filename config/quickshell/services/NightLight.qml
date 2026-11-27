@@ -53,7 +53,8 @@ Singleton {
     JsonStore {
         id: nlStore
         path: Quickshell.statePath("nightlight-config.json")
-        onLoaded: d => {
+        onLoaded: {
+            const d = nlStore.json();
             if (!d || typeof d !== "object") return;
             const re = /^([01]?\d|2[0-3]):([0-5]\d)$/;
             if (d.warmFrom && re.test(String(d.warmFrom))) root.warmFrom = String(d.warmFrom);
