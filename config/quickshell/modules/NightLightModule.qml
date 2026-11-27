@@ -27,57 +27,63 @@ BarButton {
         anchorItem: root
         contentWidth: 300
 
-        PopupHeader {
-            title: "Night light"
-            Toggle {
-                checked: NightLight.active
-                onToggled: NightLight.toggle()
-                anchors.verticalCenter: parent.verticalCenter
+        contentComponent: Component {
+            ColumnLayout {
+                spacing: Theme.spaceXs
+
+                PopupHeader {
+                    title: "Night light"
+                    Toggle {
+                        checked: NightLight.active
+                        onToggled: NightLight.toggle()
+                        anchors.verticalCenter: parent.verticalCenter
+                    }
+                    IconButton { icon: "settings"; onClicked: { Popups.close(); SettingsState.openPage("displays", ""); } }
+                }
+
+                StyledText {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    color: Theme.textDim
+                    font.pixelSize: Theme.fontSizeSmall
+                    text: NightLight.mode === "auto"
+                          ? (NightLight.scheduleText ? `Automatic: on ${NightLight.scheduleText}` : "Automatic: follows the schedule")
+                          : NightLight.mode === "on" ? "On until you turn it off" : "Off until you turn it on"
+                }
+
+                // Warmth: 6000 K (neutral) … 2500 K (very warm). Moving it switches night light on.
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Theme.spaceXs
+                    Icon { icon: "wb_sunny"; size: 16 }
+                    StyledSlider {
+                        Layout.fillWidth: true
+                        from: 0
+                        to: 1
+                        // left = cool, right = warm
+                        value: (NightLight.maxTemperature - NightLight.temperature) / (NightLight.maxTemperature - NightLight.minTemperature)
+                        onMoved: v => NightLight.setTemperature(NightLight.maxTemperature - v * (NightLight.maxTemperature - NightLight.minTemperature))
+                    }
+                    Icon { icon: "nightlight"; size: 16; filled: true; color: Theme.accent }
+                }
+                StyledText {
+                    Layout.alignment: Qt.AlignHCenter
+                    text: NightLight.temperature + " K"
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.textDim
+                    font.features: { "tnum": 1 }
+                }
+
+                Separator {}
+
+                ListItem {
+                    icon: "schedule"
+                    text: "Follow schedule"
+                    subtext: NightLight.scheduleText ? `Warm screen ${NightLight.scheduleText}` : "hyprsunset.conf"
+                    highlighted: NightLight.mode === "auto"
+                    onClicked: NightLight.setMode("auto")
+                }
             }
-            IconButton { icon: "settings"; onClicked: { Popups.close(); SettingsState.openPage("displays", ""); } }
-        }
-
-        StyledText {
-            Layout.fillWidth: true
-            wrapMode: Text.WordWrap
-            color: Theme.textDim
-            font.pixelSize: Theme.fontSizeSmall
-            text: NightLight.mode === "auto"
-                  ? (NightLight.scheduleText ? `Automatic: on ${NightLight.scheduleText}` : "Automatic: follows the schedule")
-                  : NightLight.mode === "on" ? "On until you turn it off" : "Off until you turn it on"
-        }
-
-        // Warmth: 6000 K (neutral) … 2500 K (very warm). Moving it switches night light on.
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: Theme.spaceXs
-            Icon { icon: "wb_sunny"; size: 16 }
-            StyledSlider {
-                Layout.fillWidth: true
-                from: 0
-                to: 1
-                // left = cool, right = warm
-                value: (NightLight.maxTemperature - NightLight.temperature) / (NightLight.maxTemperature - NightLight.minTemperature)
-                onMoved: v => NightLight.setTemperature(NightLight.maxTemperature - v * (NightLight.maxTemperature - NightLight.minTemperature))
-            }
-            Icon { icon: "nightlight"; size: 16; filled: true; color: Theme.accent }
-        }
-        StyledText {
-            Layout.alignment: Qt.AlignHCenter
-            text: NightLight.temperature + " K"
-            font.pixelSize: Theme.fontSizeSmall
-            color: Theme.textDim
-            font.features: { "tnum": 1 }
-        }
-
-        Separator {}
-
-        ListItem {
-            icon: "schedule"
-            text: "Follow schedule"
-            subtext: NightLight.scheduleText ? `Warm screen ${NightLight.scheduleText}` : "hyprsunset.conf"
-            highlighted: NightLight.mode === "auto"
-            onClicked: NightLight.setMode("auto")
         }
     }
 }

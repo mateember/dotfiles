@@ -13,9 +13,12 @@ if [ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
     hypr_dir="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hypr"
     for sock in "$hypr_dir"/*/.socket.sock; do
         [ -S "$sock" ] || continue
-        HYPRLAND_INSTANCE_SIGNATURE="$(basename "$(dirname "$sock")")"
-        export HYPRLAND_INSTANCE_SIGNATURE
-        break
+        cand="$(basename "$(dirname "$sock")")"
+        if HYPRLAND_INSTANCE_SIGNATURE="$cand" timeout 1 hyprctl version >/dev/null 2>&1; then
+            HYPRLAND_INSTANCE_SIGNATURE="$cand"
+            export HYPRLAND_INSTANCE_SIGNATURE
+            break
+        fi
     done
 fi
 
@@ -27,9 +30,23 @@ FPS="${SUNSHINE_CLIENT_FPS:-60}"
 [[ "$HEIGHT" =~ ^[0-9]+$ ]] || HEIGHT=1080
 [[ "$FPS" =~ ^[0-9]+$ ]] || FPS=60
 
-# Right of the laptop panel (2880x1800 @ scale 2 = 1440 logical px wide, at 0x0).
-POSITION="1440x0"
-LAPTOP_MONITOR='hl.monitor({ output = "eDP-1", disabled = false, mode = "2880x1800@120", position = "0x0", scale = 2, vrr = 1 })'
+# Place REMOTE immediately to the right of eDP-1 using its live logical width (fallback 1440x0).
+compute_position() {
+    local pos=""
+    if command -v jq >/dev/null 2>&1; then
+        pos=$(timeout 3 hyprctl monitors all -j 2>/dev/null | jq -r '
+            map(select(.name == "eDP-1"))[0] // empty |
+            ((if (.transform % 2) == 1 then .height else .width end) / (if (.scale // 1) > 0 then .scale else 1 end) | floor) as $w |
+            "\((.x // 0) + $w)x\(.y // 0)"
+        ' 2>/dev/null || true)
+    fi
+    if [[ "$pos" =~ ^-?[0-9]+x-?[0-9]+$ ]]; then
+        printf '%s\n' "$pos"
+    else
+        printf '1440x0\n'
+    fi
+}
+POSITION="$(compute_position)"
 
 INHIBIT_PID="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/sunshine-inhibit.pid"
 
@@ -65,8 +82,12 @@ start_inhibitor() {
 
 stop_inhibitor() {
     [ -f "$INHIBIT_PID" ] || return 0
-    # setsid made the inhibitor a process-group leader: kill it together with its `sleep` child
-    kill -- "-$(cat "$INHIBIT_PID")" 2>/dev/null
+    local pid
+    pid="$(cat "$INHIBIT_PID" 2>/dev/null || true)"
+    if [[ "$pid" =~ ^[0-9]+$ ]] && [ "$pid" -gt 1 ]; then
+        # setsid made the inhibitor a process-group leader: kill it together with its `sleep` child
+        kill -- "-$pid" 2>/dev/null || true
+    fi
     rm -f "$INHIBIT_PID"
 }
 
@@ -83,7 +104,7 @@ case "${1:-}" in
     stop)
         # Re-enable the laptop panel first, even with the lid closed, so Hyprland never has zero
         # outputs. With the lid closed, logind then suspends, and the panel is ready on resume.
-        hypr eval "$LAPTOP_MONITOR"
+        hypr eval 'hcs_enable_laptop_panel()'
         output_exists && hypr output remove "$OUTPUT"
         stop_inhibitor
         echo "Stopped: ${OUTPUT} removed."

@@ -37,7 +37,7 @@ Singleton {
         Quickshell.execDetached(["brightnessctl", "-q", "-d", root.kbdDevice, "set", String(l)]);
         if (l > 0) kbdState.lastOn = l;
         kbdState.level = l;
-        kbdStore.setText(JSON.stringify({ level: kbdState.level, lastOn: kbdState.lastOn }));
+        kbdStore.saveNow({ level: kbdState.level, lastOn: kbdState.lastOn });
         root.kbdChanged();
     }
     // Off → low → … → max → off (what the Fn key does on most laptops).
@@ -50,16 +50,14 @@ Singleton {
         property int level: 0
         property int lastOn: 1
     }
-    FileView {
+    JsonStore {
         id: kbdStore
         path: Quickshell.statePath("kbd-backlight.json")
-        printErrors: false
-        onLoaded: {
-            try {
-                const j = JSON.parse(text());
-                kbdState.level = j.level ?? 0;
-                kbdState.lastOn = j.lastOn ?? 1;
-            } catch (e) {}
+        pretty: false
+        onLoaded: j => {
+            if (!j || typeof j !== "object") return;
+            kbdState.level = j.level ?? 0;
+            kbdState.lastOn = j.lastOn ?? 1;
         }
     }
 
@@ -74,18 +72,26 @@ Singleton {
         root.externals = root.externals.map(e => e.bus === bus ? Object.assign({}, e, { value: v / 100 }) : e);
     }
 
+    function syncRefreshRateFromHypr() {
+        const r = Hypr.monitorRefreshRates["eDP-1"];
+        if (typeof r === "number" && r > 0)
+            root.refreshRate = Math.round(r) >= 90 ? 120 : 60;
+    }
+
     function refreshExternals() {
         if (!ddc.running) ddc.running = true;
-        if (!hzProc.running) hzProc.running = true;
+        Hypr.scheduleMonitorsRefresh();
+        syncRefreshRateFromHypr();
     }
 
     function setRefreshRate(hz: int) {
         const target = hz === 60 ? 60 : 120;
         root.refreshRate = target;
-        Quickshell.execDetached([
-            "hyprctl", "eval",
-            `hl.monitor({ output = "eDP-1", mode = "2880x1800@${target}", position = "0x0", scale = 2, vrr = 1 })`
-        ]);
+        if (Hypr.lua) {
+            Quickshell.execDetached(["timeout", "3", "hyprctl", "eval", `hcs_enable_laptop_panel({ hz = ${target} })`]);
+        } else {
+            Quickshell.execDetached(["timeout", "3", "hyprctl", "keyword", "monitor", `eDP-1,2880x1800@${target},0x0,2`]);
+        }
         Hypr.scheduleMonitorsRefresh();
     }
 
@@ -93,16 +99,9 @@ Singleton {
         setRefreshRate(root.refreshRate >= 90 ? 60 : 120);
     }
 
-    Process {
-        id: hzProc
-        command: ["sh", "-c", "hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.name == \"eDP-1\") | .refreshRate'"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const r = parseFloat(text.trim());
-                if (!isNaN(r) && r > 0)
-                    root.refreshRate = Math.round(r) >= 90 ? 120 : 60;
-            }
-        }
+    Connections {
+        target: Hypr
+        function onMonitorRefreshRatesChanged() { root.syncRefreshRateFromHypr(); }
     }
 
     Process {

@@ -4,7 +4,40 @@
 HYPR = os.getenv("HOME") .. "/.config/hypr"
 HCS_QS = "qs"   -- prefix for shell IPC calls in binds
 
-hl.monitor({ output = "eDP-1", mode = "2880x1800@120", position = "0x0", scale = 2, vrr = 1 })
+-- Single source of truth for the built-in laptop panel (eDP-1).
+-- Persisted monitor overrides in hypr-overrides.lua may set `_G.hcs_laptop_panel`
+-- so lid-open, wake-panel.sh, sunshine.sh, and Brightness 60/120 Hz toggles all
+-- preserve the user's configured resolution, scale, position, VRR, and transform.
+HCS_LAPTOP_DEFAULTS = {
+    output = "eDP-1",
+    disabled = false,
+    mode = "2880x1800@120",
+    position = "0x0",
+    scale = 2,
+    vrr = 1,
+}
+
+function hcs_enable_laptop_panel(opts)
+    local spec = {}
+    for k, v in pairs(HCS_LAPTOP_DEFAULTS) do spec[k] = v end
+    if type(_G.hcs_laptop_panel) == "table" then
+        for k, v in pairs(_G.hcs_laptop_panel) do spec[k] = v end
+    end
+    spec.output = "eDP-1"
+    spec.disabled = false
+    if type(opts) == "table" then
+        if opts.hz then
+            local res = tostring(spec.mode or "2880x1800@120"):match("^([^@]+)") or "2880x1800"
+            spec.mode = res .. "@" .. tostring(opts.hz)
+        end
+        for k, v in pairs(opts) do
+            if k ~= "hz" then spec[k] = v end
+        end
+    end
+    hl.monitor(spec)
+end
+
+hcs_enable_laptop_panel()
 hl.monitor({ output = "desc:Dell Inc. DELL U2412M 0FFXD4152LWL", mode = "1920x1200@59.9500", position = "320x-1200", scale = 1, vrr = 0 })
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
 
@@ -28,5 +61,8 @@ local hcs_state = (os.getenv("XDG_STATE_HOME") or ((os.getenv("HOME") or "") .. 
 local f = io.open(hcs_state, "r")
 if f then
     f:close()
-    pcall(dofile, hcs_state)
+    local ok, err = pcall(dofile, hcs_state)
+    if not ok then
+        print("hyprland.lua: failed to load " .. hcs_state .. ": " .. tostring(err))
+    end
 end

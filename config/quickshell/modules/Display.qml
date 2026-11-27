@@ -31,8 +31,12 @@ BarButton {
             Snip.start(mode || "region", "copy", 0, true);
         }
 
-        PopupHeader {
-            title: "Display"
+        contentComponent: Component {
+            ColumnLayout {
+                spacing: Theme.spaceXs
+
+                PopupHeader {
+                    title: "Display"
             IconButton {
                 icon: "wallpaper"
                 onClicked: {
@@ -240,6 +244,8 @@ BarButton {
                         }
                     }
                 }
+            }
+        }
             }
         }
     }

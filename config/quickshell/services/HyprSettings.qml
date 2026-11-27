@@ -195,6 +195,11 @@ Singleton {
         _reloadAfterSave(true, false);
     }
 
+    function resetMonitorOverrides() {
+        clearOverride("monitors");
+        _reloadAfterSave(false, true);
+    }
+
     function hyprSet(luaExpr: string, k: string, v: string) {
         if (Hypr.lua) {
             Quickshell.execDetached(["hyprctl", "eval", luaExpr]);
@@ -380,10 +385,15 @@ Singleton {
 
     // ---- Monitor Arrangement & Apply with 15s Safety Revert ----
 
-    function monitorSpecToLua(m): string {
-        const out = m.description ? ("desc:" + m.description) : m.name;
+    function isTransientMonitor(m): bool {
+        const n = String(m?.name || "");
+        return n === "REMOTE" || n.startsWith("HEADLESS-");
+    }
+
+    function monitorSpecTableFields(m, forceOutputName: string): string {
+        const out = forceOutputName || (m.name === "eDP-1" ? "eDP-1" : (m.description ? ("desc:" + m.description) : m.name));
         if (m.disabled) {
-            return `hl.monitor({ output = ${luaStr(out)}, disabled = true })`;
+            return `output = ${luaStr(out)}, disabled = true`;
         }
         const mx = Number.isFinite(Number(m.x)) ? Math.round(Number(m.x)) : 0;
         const my = Number.isFinite(Number(m.y)) ? Math.round(Number(m.y)) : 0;
@@ -391,6 +401,7 @@ Singleton {
         const scaleStr = (Number.isFinite(sc) && sc > 0) ? sc.toFixed(2).replace(/\.00$/, "") : "1";
         const parts = [
             `output = ${luaStr(out)}`,
+            `disabled = false`,
             `mode = ${luaStr(m.mode || "preferred")}`,
             `position = ${luaStr(mx + "x" + my)}`,
             `scale = ${scaleStr}`
@@ -398,7 +409,15 @@ Singleton {
         if (m.vrr !== undefined && m.vrr !== null && Number.isFinite(Number(m.vrr))) parts.push(`vrr = ${Math.round(Number(m.vrr))}`);
         if (m.transform !== undefined && Number.isFinite(Number(m.transform)) && Number(m.transform) > 0) parts.push(`transform = ${Math.round(Number(m.transform))}`);
         if (m.mirror && m.mirror !== "") parts.push(`mirror = ${luaStr(m.mirror)}`);
-        return `hl.monitor({ ${parts.join(", ")} })`;
+        return parts.join(", ");
+    }
+
+    function monitorSpecToLua(m): string {
+        return `hl.monitor({ ${monitorSpecTableFields(m, "")} })`;
+    }
+
+    function laptopPanelOverrideLua(m): string {
+        return `_G.hcs_laptop_panel = { ${monitorSpecTableFields(m, "eDP-1")} }`;
     }
 
     function applyMonitorPlan(planList, withSafetyRevert: bool) {
@@ -419,11 +438,17 @@ Singleton {
             }));
         }
 
-        const evalLines = planList.map(m => monitorSpecToLua(m)).join("; ");
-        Quickshell.execDetached(["hyprctl", "eval", evalLines]);
+        const evalStmts = [];
+        for (const m of planList) {
+            if (m.name === "eDP-1" && !m.disabled) evalStmts.push(laptopPanelOverrideLua(m));
+            evalStmts.push(monitorSpecToLua(m));
+        }
+        Quickshell.execDetached(["timeout", "4", "hyprctl", "eval", evalStmts.join("; ")]);
 
-        // Persist immediately; if user reverts we restore the backup.
-        setOverride("monitors", planList);
+        // Persist physical monitors only (never transient Sunshine/headless REMOTE outputs).
+        const persistentPlan = planList.filter(m => !isTransientMonitor(m));
+        if (persistentPlan.length > 0) setOverride("monitors", persistentPlan);
+        else clearOverride("monitors");
         Hypr.scheduleMonitorsRefresh();
         monRefreshDelay.restart();
 
@@ -526,9 +551,11 @@ Singleton {
             lines.push("hl.device({\n" + devLines.join("\n") + "\n})");
         }
 
-        // monitors
+        // monitors (skip transient REMOTE / HEADLESS-* outputs)
         if (Array.isArray(o.monitors) && o.monitors.length > 0) {
             for (const m of o.monitors) {
+                if (isTransientMonitor(m)) continue;
+                if (m.name === "eDP-1" && !m.disabled) lines.push(laptopPanelOverrideLua(m));
                 lines.push(monitorSpecToLua(m));
             }
         }

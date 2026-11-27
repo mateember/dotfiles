@@ -7,9 +7,19 @@ import qs.services
 RowLayout {
     id: root
 
+    function findPopupRoot() {
+        let p = root.parent;
+        while (p) {
+            if (p.popupRoot) return p.popupRoot;
+            p = p.parent;
+        }
+        return null;
+    }
+
+    readonly property var _popupRoot: findPopupRoot()
     property string title: ""
-    property bool showBack: root.parent?.popupRoot
-        ? Boolean(root.parent.popupRoot.canGoBack)
+    property bool showBack: _popupRoot
+        ? Boolean(_popupRoot.canGoBack)
         : (Popups.current !== "" && WidgetHistory.canGoBack)
     property var backAction: null
     default property alias trailing: trail.data
@@ -25,7 +35,7 @@ RowLayout {
         iconSize: 18
         onClicked: {
             if (root.backAction) root.backAction();
-            else if (root.parent?.popupRoot) root.parent.popupRoot.back();
+            else if (root._popupRoot) root._popupRoot.back();
             else WidgetHistory.backFromPopup();
         }
     }

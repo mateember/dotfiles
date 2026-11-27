@@ -89,21 +89,23 @@ BarButton {
             }
         }
 
-        onVisibleChanged: {
-            if (!visible && !open) {
+        onShownChanged: {
+            if (!shown) {
                 page = "";
                 pageStack = [];
                 pendingInitialPage = "";
-                locationPage.resetTransient();
-                settingsHub.resetConfirmation();
             }
         }
 
-        // ---- Main Page: Header + Modular Forecast ----
-        ColumnLayout {
-            visible: pop.page === ""
-            Layout.fillWidth: true
-            spacing: Theme.spaceXs
+        contentComponent: Component {
+            ColumnLayout {
+                spacing: Theme.spaceXs
+
+                // ---- Main Page: Header + Modular Forecast ----
+                ColumnLayout {
+                    visible: pop.page === ""
+                    Layout.fillWidth: true
+                    spacing: Theme.spaceXs
 
             PopupHeader {
                 title: Weather.displayLocation
@@ -281,6 +283,8 @@ BarButton {
         WeatherUnitsSettingsPage {
             visible: pop.page === "units"
             onGoBack: pop.goBack()
+        }
+            }
         }
     }
 }

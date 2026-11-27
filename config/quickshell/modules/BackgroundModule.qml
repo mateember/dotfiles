@@ -98,11 +98,12 @@ BarButton {
             return false;
         }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Theme.spaceXxs
+        contentComponent: Component {
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: Theme.spaceXxs
 
-            PopupHeader {
+                PopupHeader {
                 title: pop.showEffects ? "Background Effects" : "Background"
                 showBack: pop.showEffects || pop.canGoBack
                 backAction: () => {
@@ -321,6 +322,7 @@ BarButton {
                     returnScreen: pop.barWindow?.screen?.name ?? ""
                 }
             }
+        }
         }
     }
 }

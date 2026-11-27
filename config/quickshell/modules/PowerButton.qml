@@ -83,22 +83,28 @@ BarButton {
             }
         }
 
-        PopupHeader {
-            visible: pop.canGoBack
-            title: "Power"
-        }
+        contentComponent: Component {
+            ColumnLayout {
+                spacing: Theme.spaceXs
 
-        Repeater {
-            model: pop.actions
-            delegate: ListItem {
-                required property var modelData
-                required property int index
-                icon: modelData.icon
-                text: pop.confirm === modelData.id ? `Press again to ${modelData.text.toLowerCase()}` : modelData.text
-                highlighted: pop.confirm === modelData.id
-                selected: pop.selected === index
-                onHovered: pop.selected = index
-                onClicked: pop.run(modelData)
+                PopupHeader {
+                    visible: pop.canGoBack
+                    title: "Power"
+                }
+
+                Repeater {
+                    model: pop.actions
+                    delegate: ListItem {
+                        required property var modelData
+                        required property int index
+                        icon: modelData.icon
+                        text: pop.confirm === modelData.id ? `Press again to ${modelData.text.toLowerCase()}` : modelData.text
+                        highlighted: pop.confirm === modelData.id
+                        selected: pop.selected === index
+                        onHovered: pop.selected = index
+                        onClicked: pop.run(modelData)
+                    }
+                }
             }
         }
     }

@@ -291,10 +291,14 @@ BarButton {
         }
 
         onOpenChanged: if (open) page = ""
-        onVisibleChanged: if (!visible && !open) page = ""
+        onShownChanged: if (!shown) page = ""
 
-        Rectangle {
-            visible: pop.page === ""
+        contentComponent: Component {
+            ColumnLayout {
+                spacing: Theme.spaceXs
+
+                Rectangle {
+                    visible: pop.page === ""
             Layout.alignment: Qt.AlignHCenter
             implicitWidth: obsRow.implicitWidth + 28
             implicitHeight: 34
@@ -789,6 +793,8 @@ BarButton {
                         }
                     }
                 }
+            }
+        }
             }
         }
     }

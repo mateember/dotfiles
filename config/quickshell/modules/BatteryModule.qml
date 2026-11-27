@@ -36,10 +36,14 @@ BarButton {
             Hypr.refreshLayout();
         }
 
-        PopupHeader {
-            title: "Battery"
-            IconButton { icon: "settings"; onClicked: { Popups.close(); SettingsState.openPage("power", ""); } }
-        }
+        contentComponent: Component {
+            ColumnLayout {
+                spacing: Theme.spaceXs
+
+                PopupHeader {
+                    title: "Battery"
+                    IconButton { icon: "settings"; onClicked: { Popups.close(); SettingsState.openPage("power", ""); } }
+                }
 
         RowLayout {
             spacing: Theme.spaceS
@@ -254,6 +258,8 @@ BarButton {
             Toggle {
                 checked: Hypr.blurEnabled
                 onToggled: Hypr.toggleBlur()
+            }
+        }
             }
         }
     }

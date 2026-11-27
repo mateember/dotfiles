@@ -55,71 +55,76 @@ BarButton {
         anchorItem: root
         contentWidth: 360
 
-        property bool outputsOpen: false
-        property bool inputsOpen: false
-        onOpenChanged: if (!open) { outputsOpen = false; inputsOpen = false; }
+        contentComponent: Component {
+            ColumnLayout {
+                id: volContent
+                spacing: Theme.spaceXs
+                property bool outputsOpen: false
+                property bool inputsOpen: false
 
-        PopupHeader {
-            title: "Sound"
-            AppButton { icon: "tune"; command: ["pavucontrol"] }
-            IconButton { icon: "settings"; onClicked: { Popups.close(); SettingsState.openPage("sound", ""); } }
-        }
+                PopupHeader {
+                    title: "Sound"
+                    AppButton { icon: "tune"; command: ["pavucontrol"] }
+                    IconButton { icon: "settings"; onClicked: { Popups.close(); SettingsState.openPage("sound", ""); } }
+                }
 
-        SectionLabel { text: "Output · " + Audio.nodeName(Audio.sink) }
-        VolumeRow { node: Audio.sink; icon: "volume_up"; mutedIcon: "volume_off" }
+                SectionLabel { text: "Output · " + Audio.nodeName(Audio.sink) }
+                VolumeRow { node: Audio.sink; icon: "volume_up"; mutedIcon: "volume_off" }
 
-        SectionLabel { text: "Input · " + Audio.nodeName(Audio.source); visible: !!Audio.source }
-        VolumeRow { node: Audio.source; icon: "mic"; mutedIcon: "mic_off"; visible: !!Audio.source }
+                SectionLabel { text: "Input · " + Audio.nodeName(Audio.source); visible: !!Audio.source }
+                VolumeRow { node: Audio.source; icon: "mic"; mutedIcon: "mic_off"; visible: !!Audio.source }
 
-        Separator {}
+                Separator {}
 
-        ListItem {
-            icon: pop.outputsOpen ? "expand_less" : "expand_more"
-            text: "Output device"
-            subtext: Audio.nodeName(Audio.sink)
-            onClicked: pop.outputsOpen = !pop.outputsOpen
-        }
-        Repeater {
-            model: pop.outputsOpen ? Audio.sinks : []
-            delegate: ListItem {
-                required property PwNode modelData
-                icon: "speaker"
-                Layout.leftMargin: Theme.spaceM
-                text: Audio.nodeName(modelData)
-                highlighted: modelData === Audio.sink
-                onClicked: Audio.setDefaultSink(modelData)
-            }
-        }
+                ListItem {
+                    icon: volContent.outputsOpen ? "expand_less" : "expand_more"
+                    text: "Output device"
+                    subtext: Audio.nodeName(Audio.sink)
+                    onClicked: volContent.outputsOpen = !volContent.outputsOpen
+                }
+                Repeater {
+                    model: volContent.outputsOpen ? Audio.sinks : []
+                    delegate: ListItem {
+                        required property PwNode modelData
+                        icon: "speaker"
+                        Layout.leftMargin: Theme.spaceM
+                        text: Audio.nodeName(modelData)
+                        highlighted: modelData === Audio.sink
+                        onClicked: Audio.setDefaultSink(modelData)
+                    }
+                }
 
-        ListItem {
-            visible: Audio.sources.length > 0
-            icon: pop.inputsOpen ? "expand_less" : "expand_more"
-            text: "Input device"
-            subtext: Audio.nodeName(Audio.source)
-            onClicked: pop.inputsOpen = !pop.inputsOpen
-        }
-        Repeater {
-            model: pop.inputsOpen ? Audio.sources : []
-            delegate: ListItem {
-                required property PwNode modelData
-                icon: "mic"
-                Layout.leftMargin: Theme.spaceM
-                text: Audio.nodeName(modelData)
-                highlighted: modelData === Audio.source
-                onClicked: Audio.setDefaultSource(modelData)
-            }
-        }
+                ListItem {
+                    visible: Audio.sources.length > 0
+                    icon: volContent.inputsOpen ? "expand_less" : "expand_more"
+                    text: "Input device"
+                    subtext: Audio.nodeName(Audio.source)
+                    onClicked: volContent.inputsOpen = !volContent.inputsOpen
+                }
+                Repeater {
+                    model: volContent.inputsOpen ? Audio.sources : []
+                    delegate: ListItem {
+                        required property PwNode modelData
+                        icon: "mic"
+                        Layout.leftMargin: Theme.spaceM
+                        text: Audio.nodeName(modelData)
+                        highlighted: modelData === Audio.source
+                        onClicked: Audio.setDefaultSource(modelData)
+                    }
+                }
 
-        Separator { visible: Audio.streams.length > 0 }
-        SectionLabel { text: "Applications"; visible: Audio.streams.length > 0 }
-        Repeater {
-            model: Audio.streams
-            delegate: ColumnLayout {
-                required property PwNode modelData
-                Layout.fillWidth: true
-                spacing: 0
-                StyledText { text: Audio.nodeName(modelData); elide: Text.ElideRight; Layout.fillWidth: true }
-                VolumeRow { node: modelData; icon: "volume_up"; mutedIcon: "volume_off" }
+                Separator { visible: Audio.streams.length > 0 }
+                SectionLabel { text: "Applications"; visible: Audio.streams.length > 0 }
+                Repeater {
+                    model: Audio.streams
+                    delegate: ColumnLayout {
+                        required property PwNode modelData
+                        Layout.fillWidth: true
+                        spacing: 0
+                        StyledText { text: Audio.nodeName(modelData); elide: Text.ElideRight; Layout.fillWidth: true }
+                        VolumeRow { node: modelData; icon: "volume_up"; mutedIcon: "volume_off" }
+                    }
+                }
             }
         }
     }
