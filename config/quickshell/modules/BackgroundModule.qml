@@ -245,13 +245,17 @@ BarButton {
                         StyledText {
                             Layout.fillWidth: true
                             text: {
+                                const reason = Battery.onBattery ? "On battery" : PowerProfile.label;
+                                const resumeTarget = Battery.onBattery ? "AC" : "Balanced";
                                 if (Wallpapers.resumeAnimatedOnPerf && Wallpapers.resumeOverlayOnPerf)
-                                    return "Animated & Snow paused (" + PowerProfile.label + ") — resumes on Performance";
+                                    return "Animated & Snow paused (" + reason + ") — resumes on " + resumeTarget;
                                 if (Wallpapers.resumeAnimatedOnPerf)
-                                    return "Animated paused (" + PowerProfile.label + ") — resumes on Performance";
+                                    return "Animated paused (" + reason + ") — resumes on " + resumeTarget;
                                 if (Wallpapers.resumeOverlayOnPerf)
-                                    return "Snow paused (" + PowerProfile.label + ") — resumes on Performance";
-                                return "Animated & Snow require Performance power mode";
+                                    return "Snow paused (" + reason + ") — resumes on " + resumeTarget;
+                                return Battery.onBattery
+                                    ? "Animated & Snow require AC power or Performance"
+                                    : "Animated & Snow are disabled in Power Saver";
                             }
                             font.pixelSize: 11
                             color: Theme.textDim
@@ -269,7 +273,7 @@ BarButton {
                             StyledText {
                                 id: perfBtnLbl
                                 anchors.centerIn: parent
-                                text: "Performance"
+                                text: Battery.onBattery ? "Performance" : "Balanced"
                                 font.pixelSize: 10
                                 font.weight: Font.Medium
                                 color: Theme.text
@@ -280,7 +284,7 @@ BarButton {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: PowerProfile.setMode("performance")
+                                onClicked: PowerProfile.setMode(Battery.onBattery ? "performance" : "balanced")
                             }
                         }
                     }

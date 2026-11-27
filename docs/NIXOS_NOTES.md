@@ -63,6 +63,9 @@ let
       performance)
         ${pkgs.tlp}/bin/tlp ac >/dev/null
         printf 'performance\n' > /sys/firmware/acpi/platform_profile
+        for epp in /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference; do
+          [ -f "$epp" ] && printf 'performance\n' > "$epp" || true
+        done
         ;;
       auto)
         ${pkgs.tlp}/bin/tlp start >/dev/null

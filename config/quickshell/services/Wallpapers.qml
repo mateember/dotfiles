@@ -24,8 +24,8 @@ Singleton {
 
     // ---- Mode & Display Options ----
     property string mode: "folder"                // "folder" | "image" | "animated" | "solid"
-    property string lastStaticMode: "folder"      // "folder" | "image" | "solid" fallback when leaving Performance
-    property bool resumeAnimatedOnPerf: false     // true when Animated auto-disabled on non-Performance mode
+    property string lastStaticMode: "folder"      // "folder" | "image" | "solid" fallback when live wallpapers are paused
+    property bool resumeAnimatedOnPerf: false     // true when Animated auto-paused by power policy (AC/PowerProfile)
     property string fitMode: "crop"               // "crop" | "fit" | "stretch" | "center"
     property int transitionMs: 1200               // 0 | 400 | 1200 | 2000
     property bool kenBurns: false                 // subtle slow pan & zoom on still images
@@ -33,8 +33,8 @@ Singleton {
     property real blurAmount: 0.0                 // 0.0 .. 1.0
     property bool syncScreens: false              // true = same image across all monitors
     property string overlayEffect: "none"         // "none" | "snow"
-    property string lastOverlayEffect: "none"     // overlay effect to restore when returning to Performance
-    property bool resumeOverlayOnPerf: false      // true when overlay auto-disabled on non-Performance mode
+    property string lastOverlayEffect: "none"     // overlay effect to restore when live effects resume
+    property bool resumeOverlayOnPerf: false      // true when overlay auto-paused by power policy (AC/PowerProfile)
     property real overlayIntensity: 0.85          // 0.20 .. 1.50
     property real overlaySpeed: 1.0               // 0.25 .. 2.00
 
@@ -92,8 +92,10 @@ Singleton {
         catch (e) { return {}; }
     }
 
-    // Animated wallpapers and atmospheric shader overlays are only enabled in Performance mode.
-    readonly property bool animatedAllowed: PowerProfile.mode === "performance"
+    // Animated wallpapers and atmospheric shader overlays run on AC (except Power Saver),
+    // or on battery when explicitly overridden via Performance mode.
+    readonly property bool animatedAllowed: (!Battery.onBattery && PowerProfile.mode !== "low-power")
+                                         || PowerProfile.mode === "performance"
     readonly property bool overlayAllowed: animatedAllowed
 
     // Signals sent to Wallpaper.qml instances
@@ -422,7 +424,7 @@ Singleton {
     function syncPowerMode(): void {
         if (root.passiveMode || !root.ready || !PowerProfile.ready) return;
         let changed = false;
-        if (PowerProfile.mode !== "performance") {
+        if (!root.animatedAllowed) {
             if (root.mode === "animated") {
                 root.resumeAnimatedOnPerf = true;
                 root.mode = resolveStaticFallback();
@@ -455,6 +457,11 @@ Singleton {
         target: PowerProfile
         function onModeChanged() { root.syncPowerMode(); }
         function onReadyChanged() { root.syncPowerMode(); }
+    }
+
+    Connections {
+        target: Battery
+        function onOnBatteryChanged() { root.syncPowerMode(); }
     }
 
     function setMode(m: string): void {

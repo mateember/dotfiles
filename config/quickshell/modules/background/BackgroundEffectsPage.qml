@@ -187,9 +187,15 @@ ColumnLayout {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: Wallpapers.resumeOverlayOnPerf
-                        ? "Snow paused (" + PowerProfile.label + ") — resumes on Performance"
-                        : "Snow requires Performance power mode"
+                    text: {
+                        const reason = Battery.onBattery ? "On battery" : PowerProfile.label;
+                        const resumeTarget = Battery.onBattery ? "AC" : "Balanced";
+                        if (Wallpapers.resumeOverlayOnPerf)
+                            return "Snow paused (" + reason + ") — resumes on " + resumeTarget;
+                        return Battery.onBattery
+                            ? "Snow requires AC power or Performance"
+                            : "Snow is disabled in Power Saver";
+                    }
                     font.pixelSize: 11
                     color: Theme.textDim
                     elide: Text.ElideRight
@@ -206,7 +212,7 @@ ColumnLayout {
                     StyledText {
                         id: snowPerfLbl
                         anchors.centerIn: parent
-                        text: "Performance"
+                        text: Battery.onBattery ? "Performance" : "Balanced"
                         font.pixelSize: 10
                         font.weight: Font.Medium
                         color: Theme.text
@@ -217,7 +223,7 @@ ColumnLayout {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: PowerProfile.setMode("performance")
+                        onClicked: PowerProfile.setMode(Battery.onBattery ? "performance" : "balanced")
                     }
                 }
             }

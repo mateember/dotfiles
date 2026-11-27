@@ -29,7 +29,10 @@ run_privileged() {
             ;;
         performance)
             sudo -n tlp ac >/dev/null && \
-            printf 'performance\n' | sudo -n tee /sys/firmware/acpi/platform_profile >/dev/null
+            printf 'performance\n' | sudo -n tee /sys/firmware/acpi/platform_profile >/dev/null || return 1
+            for epp in /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference; do
+                [ -f "$epp" ] && { printf 'performance\n' | sudo -n tee "$epp" >/dev/null 2>&1 || true; }
+            done
             ;;
         auto)
             sudo -n tlp start >/dev/null

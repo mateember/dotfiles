@@ -168,7 +168,7 @@ BarButton {
             model: [
                 { mode: "low-power", label: "Power Saver", sub: "Battery mode · low power", icon: "energy_savings_leaf" },
                 { mode: "balanced", label: "Balanced", sub: "Standard performance and battery", icon: "speed" },
-                { mode: "performance", label: "Performance", sub: "AC mode · maximum speed", icon: "bolt" }
+                { mode: "performance", label: "Performance", sub: "Maximum speed · higher power limit", icon: "bolt" }
             ]
             delegate: ListItem {
                 required property var modelData

@@ -76,17 +76,21 @@ ColumnLayout {
             }
         }
 
-        // Performance mode hint when animated is locked
+        // Power-policy hint when animated is locked (on battery or Power Saver)
         SettingsCard {
             visible: !Wallpapers.animatedAllowed
             SettingsRow {
                 icon: "bolt"
-                title: "Animated & Snow require Performance mode"
-                subtitle: "Currently on " + PowerProfile.label + " power profile"
+                title: Battery.onBattery
+                    ? "Animated & Snow paused on battery"
+                    : "Animated & Snow disabled in Power Saver"
+                subtitle: Battery.onBattery
+                    ? "Plug in AC power, or override with Performance mode (" + PowerProfile.label + ")"
+                    : "Switch to Balanced or Performance to enable"
                 SettingsActionButton {
                     variant: "accent"
-                    text: "Switch to Performance"
-                    onClicked: PowerProfile.setMode("performance")
+                    text: Battery.onBattery ? "Switch to Performance" : "Switch to Balanced"
+                    onClicked: PowerProfile.setMode(Battery.onBattery ? "performance" : "balanced")
                 }
             }
         }

@@ -174,7 +174,7 @@ ColumnLayout {
                 spacing: Theme.spaceXs
                 StyledText {
                     Layout.fillWidth: true
-                    text: "Animated wallpapers and Snow effects require Performance mode."
+                    text: "Animated wallpapers and Snow effects run on AC (except Power Saver) or in Performance mode."
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.textDim
                     wrapMode: Text.WordWrap
