@@ -100,14 +100,13 @@ Singleton {
         return "bluetooth";
     }
 
-    onConnectedChanged: {
-        if (root.connected.length > 0 && !batProc.running) batProc.running = true;
-    }
+    // Only spawn the UPower fallback poll when a connected device lacks native BlueZ battery reporting.
+    readonly property bool needsUpowerFallback: root.connected.some(d => !d.batteryAvailable || d.battery < 0)
 
     Timer {
         interval: 30000
         repeat: true
-        running: root.connected.length > 0
+        running: root.needsUpowerFallback
         triggeredOnStart: true
         onTriggered: if (!batProc.running) batProc.running = true
     }

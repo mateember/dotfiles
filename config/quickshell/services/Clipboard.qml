@@ -37,18 +37,17 @@ Singleton {
     }
 
     function copy(id: string) {
-        Quickshell.execDetached(["sh", "-c", 'cliphist decode "$1" | wl-copy', "sh", id]);
+        Quickshell.execDetached(["sh", "-c", 'cliphist decode -- "$1" | wl-copy', "sh", id]);
     }
 
     function copyPin(text: string) {
         if (!text) return;
         // Pass pinned snippet via stdin (never CLI argv, avoiding /proc/<pid>/cmdline exposure & E2BIG).
-        pinCopyProc.pendingText = text;
-        if (pinCopyProc.running) {
-            pinCopyProc.running = false;
+        pinCopyProc.queuedText = text;
+        if (!pinCopyProc.running) {
+            pinCopyProc.stdinEnabled = true;
+            pinCopyProc.running = true;
         }
-        pinCopyProc.stdinEnabled = true;
-        pinCopyProc.running = true;
     }
 
     function remove(id: string) {
@@ -88,9 +87,7 @@ Singleton {
             return;
         }
         // Decode full text from cliphist so multiline snippets pin completely.
-        pinDecodeProc.pendingFallback = entry.text;
-        pinDecodeProc.command = ["cliphist", "decode", entry.id];
-        pinDecodeProc.running = true;
+        pinDecodeProc.enqueue(entry.id, entry.text);
     }
 
     function addPinText(fullText: string) {
@@ -168,26 +165,44 @@ Singleton {
 
     Process {
         id: pinCopyProc
-        property string pendingText: ""
+        property string queuedText: ""
         command: ["wl-copy"]
         onStarted: {
-            const t = pendingText;
-            pendingText = "";
+            const t = queuedText;
+            queuedText = "";
             if (t !== "") write(t);
             stdinEnabled = false;
         }
-        onExited: pendingText = ""
+        onExited: {
+            if (queuedText !== "") {
+                stdinEnabled = true;
+                running = true;
+            }
+        }
     }
 
     Process {
         id: pinDecodeProc
+        property var queue: []
         property string pendingFallback: ""
+        function enqueue(id: string, fallback: string) {
+            queue.push({ id: id, fallback: fallback });
+            if (!running) startNext();
+        }
+        function startNext() {
+            if (queue.length === 0) return;
+            const job = queue.shift();
+            pendingFallback = job.fallback;
+            command = ["cliphist", "decode", "--", job.id];
+            running = true;
+        }
         stdout: StdioCollector {
             onStreamFinished: {
                 const decoded = text;
                 root.addPinText(decoded !== "" ? decoded : pinDecodeProc.pendingFallback);
             }
         }
+        onExited: startNext()
     }
 
     Process {

@@ -463,10 +463,10 @@ ColumnLayout {
 
                         WallpaperScene {
                             anchors.fill: parent
-                            visible: Wallpapers.resolvedAnimatedFileUrl !== ""
+                            visible: Wallpapers.resolvedAnimatedFileUrl !== "" && !Wallpapers.isVideoPath(Wallpapers.animatedFilePath)
                             mode: "animated"
                             animatedKind: "file"
-                            imageUrl: (root.popupOpen && root.isCurrentPage && Wallpapers.animatedKind === "file")
+                            imageUrl: (root.popupOpen && root.isCurrentPage && Wallpapers.animatedKind === "file" && !Wallpapers.isVideoPath(Wallpapers.animatedFilePath))
                                 ? Wallpapers.resolvedAnimatedFileUrl : ""
                             blurAmount: 0
                             dimAmount: 0
@@ -474,14 +474,15 @@ ColumnLayout {
                             decodeWidth: 160
                             decodeHeight: 90
                             paused: true
+                            staticPreviewOnly: true
                         }
 
                         Icon {
-                            visible: Wallpapers.resolvedAnimatedFileUrl === ""
+                            visible: Wallpapers.resolvedAnimatedFileUrl === "" || Wallpapers.isVideoPath(Wallpapers.animatedFilePath)
                             anchors.centerIn: parent
-                            icon: "gif_box"
+                            icon: Wallpapers.isVideoPath(Wallpapers.animatedFilePath) ? "movie" : "gif_box"
                             size: 18
-                            color: Theme.textDim
+                            color: Wallpapers.isVideoPath(Wallpapers.animatedFilePath) ? Theme.accent : Theme.textDim
                         }
                     }
 

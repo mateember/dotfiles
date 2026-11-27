@@ -147,23 +147,37 @@ Singleton {
         const val = on ? "1" : "0";
         conservationProc.command = [
             "sh", "-c",
-            `printf '%s\\n' '${val}' | sudo -n tee '${root.conservationPath}' >/dev/null 2>&1 || printf '%s\\n' '${val}' | pkexec tee '${root.conservationPath}' >/dev/null`
+            "printf '%s\\n' \"$1\" | sudo -n tee \"$2\" >/dev/null 2>&1 || printf '%s\\n' \"$1\" | pkexec tee \"$2\" >/dev/null",
+            "sh", val, root.conservationPath
         ];
         conservationProc.running = true;
     }
 
     Process {
         id: conservationProc
+        property string _errBuf: ""
+        property bool _exited: false
+        property bool _stderrDone: false
+        property int _exitCode: 0
+        function tryFinalize() {
+            if (!_exited || !_stderrDone) return;
+            root.conservationBusy = false;
+            if (_exitCode === 0 || _exitCode === 126) root.conservationError = "";
+            else if (_errBuf && !_errBuf.includes("Request dismissed")) root.conservationError = _errBuf;
+            conservationFile.reload();
+        }
+        onStarted: { _errBuf = ""; _exited = false; _stderrDone = false; _exitCode = 0; }
         stderr: StdioCollector {
             onStreamFinished: {
-                const e = text.trim();
-                if (e && !e.includes("Request dismissed")) root.conservationError = e;
+                conservationProc._errBuf = text.trim();
+                conservationProc._stderrDone = true;
+                conservationProc.tryFinalize();
             }
         }
         onExited: code => {
-            root.conservationBusy = false;
-            if (code === 0 || code === 126) root.conservationError = "";
-            conservationFile.reload();
+            _exitCode = code;
+            _exited = true;
+            tryFinalize();
         }
     }
 
@@ -239,16 +253,29 @@ Singleton {
 
     Process {
         id: tsSetProc
+        property string _errBuf: ""
+        property bool _exited: false
+        property bool _stderrDone: false
+        property int _exitCode: 0
+        function tryFinalize() {
+            if (!_exited || !_stderrDone) return;
+            root.tailscaleBusy = false;
+            if (_exitCode === 0) root.tailscaleError = "";
+            else if (_errBuf) root.tailscaleError = _errBuf;
+            refreshTailscale();
+        }
+        onStarted: { _errBuf = ""; _exited = false; _stderrDone = false; _exitCode = 0; }
         stderr: StdioCollector {
             onStreamFinished: {
-                const e = text.trim();
-                if (e) root.tailscaleError = e;
+                tsSetProc._errBuf = text.trim();
+                tsSetProc._stderrDone = true;
+                tsSetProc.tryFinalize();
             }
         }
         onExited: code => {
-            root.tailscaleBusy = false;
-            if (code === 0) root.tailscaleError = "";
-            refreshTailscale();
+            _exitCode = code;
+            _exited = true;
+            tryFinalize();
         }
     }
 
@@ -458,10 +485,11 @@ finally:
     }
 
     function loadServiceJournal(unit: string) {
-        if (!unit) return;
-        root.serviceJournalUnit = unit;
+        const cleanUnit = String(unit || "").trim();
+        if (!cleanUnit || cleanUnit.startsWith("-") || journalProc.running) return;
+        root.serviceJournalUnit = cleanUnit;
         root.serviceJournalText = "Loading journal…";
-        journalProc.command = ["timeout", "4", "journalctl", "--user", "-u", unit, "-n", "25", "--no-pager", "-o", "short-iso"];
+        journalProc.command = ["timeout", "4", "journalctl", "--user", "-u", cleanUnit, "-n", "25", "--no-pager", "-o", "short-iso"];
         journalProc.running = true;
     }
 

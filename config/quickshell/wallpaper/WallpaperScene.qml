@@ -16,10 +16,11 @@ Item {
     property string imageUrl: ""
     property string animatedKind: Wallpapers.animatedKind
     property string sceneId: Wallpapers.sceneId
-    property color paletteBg: Wallpapers.activePalette().bg
-    property color paletteC1: Wallpapers.activePalette().c1
-    property color paletteC2: Wallpapers.activePalette().c2
-    property color paletteC3: Wallpapers.activePalette().c3
+    readonly property var _palette: Wallpapers.activePalette()
+    property color paletteBg: _palette.bg
+    property color paletteC1: _palette.c1
+    property color paletteC2: _palette.c2
+    property color paletteC3: _palette.c3
     property real animSpeed: Wallpapers.animSpeed
     property real animIntensity: Wallpapers.animIntensity
     property string solidColor: Wallpapers.solidColor
@@ -327,6 +328,10 @@ Item {
                 }
 
                 function load(u: string) {
+                    if (!u || (root.staticPreviewOnly && root.isVideoUrl(u))) {
+                        unload();
+                        return;
+                    }
                     const g = root.isAnimatedImgUrl(u);
                     slot.loaded = false;
                     slot.isGif = g;
@@ -418,7 +423,13 @@ Item {
         }
     }
 
-    // Optional Wallpaper Blur (only instantiated when blurAmount > 0)
+    // Optional Wallpaper Blur (only instantiated when blurAmount > 0).
+    // Hide visualRoot while MultiEffect renders the blurred pass to avoid drawing twice.
+    Binding {
+        target: visualRoot
+        property: "visible"
+        value: root.blurAmount <= 0.01
+    }
     Loader {
         anchors.fill: parent
         active: root.blurAmount > 0.01

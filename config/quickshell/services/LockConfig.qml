@@ -3,17 +3,18 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs
 
 // Shared persistent lock screen & idle configuration (~/.local/state/quickshell/hcs-lock.json).
 // Read by both `shell.qml` (HCS Settings -> Lock Screen & Security) and `lock.qml` (`LockScreen` / `LockSurface`).
 Singleton {
     id: root
 
-    readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/quickshell"
-    readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")) + "/quickshell"
-    readonly property string stateFile: stateDir + "/hcs-lock.json"
+    readonly property string stateDir: Config.sharedStateDir
+    readonly property string cacheDir: Config.sharedCacheDir
+    readonly property string stateFile: Config.sharedStatePath("hcs-lock.json")
 
-    property bool passiveMode: false
+    property bool passiveMode: Config.passiveMode
     property bool loaded: false
     property bool howdyEnabled: true
     property string customGreeting: ""
@@ -33,8 +34,6 @@ Singleton {
 
     // Parsed hypridle.conf timeouts (display-only overview)
     property var idleListeners: []
-
-    property bool _ignoreNextChange: false
 
     function normalizePath(p: string): string {
         let s = (p || "").trim();
@@ -159,9 +158,7 @@ Singleton {
     }
 
     function save() {
-        root._ignoreNextChange = true;
-        ignoreTimer.restart();
-        store.setText(JSON.stringify({
+        store.saveNow({
             howdyEnabled: root.howdyEnabled,
             customGreeting: root.customGreeting,
             avatarPath: root.avatarPath,
@@ -170,36 +167,26 @@ Singleton {
             showNextEvent: root.showNextEvent,
             showNotifCount: root.showNotifCount,
             showPowerActions: root.showPowerActions
-        }, null, 2));
+        });
     }
 
-    Timer {
-        id: ignoreTimer
-        interval: 400
-        onTriggered: root._ignoreNextChange = false
-    }
-
-    FileView {
+    JsonStore {
         id: store
         path: root.stateFile
-        atomicWrites: true
         watchChanges: true
-        printErrors: false
-        onFileChanged: if (!root._ignoreNextChange) reload()
-        onLoaded: {
-            try {
-                const d = JSON.parse(text());
-                if (d && typeof d === "object") {
-                    if (d.howdyEnabled !== undefined) root.howdyEnabled = Boolean(d.howdyEnabled);
-                    if (d.customGreeting !== undefined) root.customGreeting = String(d.customGreeting);
-                    if (d.avatarPath !== undefined) root.avatarPath = String(d.avatarPath);
-                    if (d.showCapsAndLayout !== undefined) root.showCapsAndLayout = Boolean(d.showCapsAndLayout);
-                    if (d.showWeather !== undefined) root.showWeather = Boolean(d.showWeather);
-                    if (d.showNextEvent !== undefined) root.showNextEvent = Boolean(d.showNextEvent);
-                    if (d.showNotifCount !== undefined) root.showNotifCount = Boolean(d.showNotifCount);
-                    if (d.showPowerActions !== undefined) root.showPowerActions = Boolean(d.showPowerActions);
-                }
-            } catch (e) {}
+        echoSuppressMs: 400
+        passiveMode: root.passiveMode
+        onLoaded: d => {
+            if (d && typeof d === "object") {
+                if (d.howdyEnabled !== undefined) root.howdyEnabled = Boolean(d.howdyEnabled);
+                if (d.customGreeting !== undefined) root.customGreeting = String(d.customGreeting);
+                if (d.avatarPath !== undefined) root.avatarPath = String(d.avatarPath);
+                if (d.showCapsAndLayout !== undefined) root.showCapsAndLayout = Boolean(d.showCapsAndLayout);
+                if (d.showWeather !== undefined) root.showWeather = Boolean(d.showWeather);
+                if (d.showNextEvent !== undefined) root.showNextEvent = Boolean(d.showNextEvent);
+                if (d.showNotifCount !== undefined) root.showNotifCount = Boolean(d.showNotifCount);
+                if (d.showPowerActions !== undefined) root.showPowerActions = Boolean(d.showPowerActions);
+            }
             root.loaded = true;
             Qt.callLater(() => root.ensureAvatarThumb());
         }

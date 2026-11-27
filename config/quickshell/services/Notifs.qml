@@ -307,7 +307,15 @@ if app_name.lower().strip() in trusted_senders:
                     root.toasts = [n].concat(root.toasts.filter(t => t.id !== n.id)).slice(0, 5);
                     SoundCues.playNotification();
                 }
-                n.closed.connect(() => root.removeToast(n));
+                const notifId = n.id;
+                n.closed.connect(() => {
+                    root.removeToast(n);
+                    if (root.arrival[notifId] !== undefined) {
+                        const next = Object.assign({}, root.arrival);
+                        delete next[notifId];
+                        root.arrival = next;
+                    }
+                });
             }
         }
     }

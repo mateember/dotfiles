@@ -15,16 +15,20 @@ BarButton {
     tooltipSubtext: "Click to open or safely eject"
     onClicked: pop.toggle()
 
-    Icon {
-        icon: "usb"
-        color: Storage.mountedCount > 0 ? Theme.accent : Theme.text
-    }
+    RowLayout {
+        spacing: 4
 
-    StyledText {
-        visible: Storage.count > 1
-        text: String(Storage.count)
-        font.pixelSize: Theme.fontSizeSmall
-        font.weight: Font.DemiBold
+        Icon {
+            icon: "usb"
+            color: Storage.mountedCount > 0 ? Theme.accent : Theme.text
+        }
+
+        StyledText {
+            visible: Storage.count > 1
+            text: String(Storage.count)
+            font.pixelSize: Theme.fontSizeSmall
+            font.weight: Font.DemiBold
+        }
     }
 
     Popup {
@@ -126,7 +130,7 @@ BarButton {
                         }
 
                         IconButton {
-                            icon: drvRow.modelData.mounted ? "folder_open" : "play_arrow"
+                            icon: "play_arrow"
                             visible: !drvRow.modelData.mounted
                             onClicked: Storage.mount(drvRow.modelData.path, false)
                         }

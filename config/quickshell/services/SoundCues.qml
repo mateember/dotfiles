@@ -51,48 +51,36 @@ Singleton {
         playFile("message-new-instant.oga", true);
     }
 
-    function setEnabled(v: bool) { root.enabled = v; save(); }
-    function setVolume(v: real) { root.volume = Math.max(0.1, Math.min(1.0, Math.round(v * 20) / 20)); saveDebounce.restart(); }
-    function setCueVolume(v: bool) { root.cueVolume = v; save(); }
-    function setCueNotifications(v: bool) { root.cueNotifications = v; save(); }
-    function setCuePower(v: bool) { root.cuePower = v; save(); }
-    function setCueCapture(v: bool) { root.cueCapture = v; save(); }
-
-    Timer {
-        id: saveDebounce
-        interval: 150
-        repeat: false
-        onTriggered: root.save()
-    }
-
-    function save() {
-        store.setText(JSON.stringify({
+    function payload(): var {
+        return {
             enabled: root.enabled,
             volume: root.volume,
             cueVolume: root.cueVolume,
             cueNotifications: root.cueNotifications,
             cuePower: root.cuePower,
             cueCapture: root.cueCapture
-        }, null, 2));
+        };
     }
 
-    FileView {
+    function setEnabled(v: bool) { root.enabled = v; store.saveNow(payload()); }
+    function setVolume(v: real) { root.volume = Math.max(0.1, Math.min(1.0, Math.round(v * 20) / 20)); store.scheduleSave(payload()); }
+    function setCueVolume(v: bool) { root.cueVolume = v; store.saveNow(payload()); }
+    function setCueNotifications(v: bool) { root.cueNotifications = v; store.saveNow(payload()); }
+    function setCuePower(v: bool) { root.cuePower = v; store.saveNow(payload()); }
+    function setCueCapture(v: bool) { root.cueCapture = v; store.saveNow(payload()); }
+
+    JsonStore {
         id: store
         path: root.stateFile
-        atomicWrites: true
-        printErrors: false
-        onLoaded: {
-            try {
-                const d = JSON.parse(text());
-                if (d && typeof d === "object") {
-                    if (d.enabled !== undefined) root.enabled = Boolean(d.enabled);
-                    if (d.volume !== undefined) root.volume = Math.max(0.1, Math.min(1.0, Number(d.volume) || 0.45));
-                    if (d.cueVolume !== undefined) root.cueVolume = Boolean(d.cueVolume);
-                    if (d.cueNotifications !== undefined) root.cueNotifications = Boolean(d.cueNotifications);
-                    if (d.cuePower !== undefined) root.cuePower = Boolean(d.cuePower);
-                    if (d.cueCapture !== undefined) root.cueCapture = Boolean(d.cueCapture);
-                }
-            } catch (e) {}
+        debounceMs: 150
+        onLoaded: d => {
+            if (!d || typeof d !== "object") return;
+            if (d.enabled !== undefined) root.enabled = Boolean(d.enabled);
+            if (d.volume !== undefined) root.volume = Math.max(0.1, Math.min(1.0, Number(d.volume) || 0.45));
+            if (d.cueVolume !== undefined) root.cueVolume = Boolean(d.cueVolume);
+            if (d.cueNotifications !== undefined) root.cueNotifications = Boolean(d.cueNotifications);
+            if (d.cuePower !== undefined) root.cuePower = Boolean(d.cuePower);
+            if (d.cueCapture !== undefined) root.cueCapture = Boolean(d.cueCapture);
         }
     }
 }

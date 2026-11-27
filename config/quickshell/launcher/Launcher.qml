@@ -205,6 +205,7 @@ Scope {
             }
 
             readonly property var apps: {
+                if (mode !== "apps") return [];
                 const all = DesktopEntries.applications.values.filter(e => !e.noDisplay);
                 const q = query.trim().toLowerCase();
                 const used = e => root.usage[e.id] || 0;
@@ -438,10 +439,13 @@ Scope {
                                     asynchronous: true
                                     // Some .desktop files point at icon files that don't exist; fall back once.
                                     property bool failed: false
+                                    property string entryIcon: row.modelData.kind === "app" ? (row.modelData.entry?.icon ?? "") : ""
+                                    onEntryIconChanged: failed = false
                                     onStatusChanged: if (status === Image.Error) failed = true
                                     source: {
+                                        if (row.modelData.kind !== "app") return "";
                                         if (failed) return Quickshell.iconPath("application-x-executable");
-                                        const i = row.modelData.entry?.icon ?? "";
+                                        const i = entryIcon;
                                         return i.startsWith("/") ? "file://" + i : Quickshell.iconPath(i, "application-x-executable");
                                     }
                                 }

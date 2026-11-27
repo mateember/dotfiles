@@ -12,7 +12,7 @@ import qs
 Singleton {
     id: root
 
-    property bool passiveMode: false      // true inside lock.qml: read shared cache only, never spawn fetches
+    property bool passiveMode: Config.passiveMode      // true inside lock.qml: read shared cache only, never spawn fetches
     property bool ready: false
     property bool stale: false            // last run failed; showing cached data
     property var events: []               // [{ calendar, color, kind, title, location, start: Date, end: Date, allday }]
@@ -24,12 +24,12 @@ Singleton {
     property int viewYear: new Date().getFullYear()
     property int viewMonth: new Date().getMonth()
 
-    readonly property string cacheDir: (Quickshell.env("XDG_CACHE_HOME") || (Quickshell.env("HOME") + "/.cache")) + "/quickshell"
-    readonly property string cacheFile: cacheDir + "/hcs-calendar-events.json"
+    readonly property string cacheDir: Config.sharedCacheDir
+    readonly property string cacheFile: Config.sharedCachePath("hcs-calendar-events.json")
 
     // Current or next timed event (or task due) from now, within the loaded range.
     readonly property var nextUp: {
-        const now = Time.date;
+        const now = Time.minuteDate;
         for (const e of root.events)
             if (!e.allday && e.end > now) return e;
         return null;

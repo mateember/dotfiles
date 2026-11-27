@@ -14,7 +14,7 @@ Singleton {
     property string mode: "balanced"
     property bool manual: false
     property bool ready: false
-    readonly property string script: (Quickshell.env("HOME") ?? "") + "/dotfiles/scripts/tlpmodes.sh"
+    readonly property string script: (Quickshell.env("HOME") ?? "") + "/.scripts/tlpmodes.sh"
 
     readonly property string label: {
         if (mode === "low-power") return "Power Saver";

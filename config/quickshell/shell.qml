@@ -18,8 +18,14 @@ import qs.settings
 
 ShellRoot {
     // Singletons are created lazily; touch the ones that own IPC targets or system hooks
-    // so they exist from startup (picker, wallpaper, notifications server, weather, settings).
-    readonly property var _eager: [ColorPicker, Wallpapers, Notifs, Clipboard, Emoji, PowerProfile, BarConfig, OpacityConfig, ThemeConfig, ThemeSync, WeatherConfig, Weather, Hypr, HyprSettings, Recorder, Snip, Privacy, Storage, WidgetHistory, SettingsState, SoundCues, LockConfig, SystemManager]
+    // so they exist from startup (picker, wallpaper, notifications server, weather, nightlight, settings).
+    readonly property var _eager: [ColorPicker, Wallpapers, Notifs, Clipboard, PowerProfile, BarConfig, ThemeConfig, ThemeSync, NightLight, WeatherConfig, Weather, Hypr, HyprSettings, Recorder, Privacy, Storage, SettingsState]
+
+    // Ensure shared XDG state/cache directories exist once at boot.
+    Process {
+        running: !Config.passiveMode
+        command: ["mkdir", "-p", Config.sharedStateDir, Config.sharedCacheDir]
+    }
 
     // Wallpaper slideshow, one surface per screen (background layer).
     Variants {
@@ -48,20 +54,18 @@ ShellRoot {
     QuickSettings {}
     HoverTooltip {}
 
+    function focusedScreenName(): string {
+        return Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? "";
+    }
+
     // Open bar popups from keybinds/scripts, on the focused monitor:
     //   qs ipc call bar toggle volume
     // Popup names: clipboard weather calendar display layout media volume
     //              bluetooth network battery notifications power
     IpcHandler {
         target: "bar"
-        function toggle(name: string): void {
-            const screen = Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? "";
-            Popups.toggle(name + "@" + screen);
-        }
-        function openWindow(name: string): void {
-            const screen = Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? "";
-            Popups.openWindow(name + "@" + screen);
-        }
+        function toggle(name: string): void { Popups.toggle(name + "@" + focusedScreenName()); }
+        function openWindow(name: string): void { Popups.openWindow(name + "@" + focusedScreenName()); }
         function back(): void { WidgetHistory.backFromPopup(); }
         function close(): void { Popups.close(); }
     }
@@ -69,11 +73,11 @@ ShellRoot {
     // Keybind IPC targets (hypr/conf/keybinds.lua)
     IpcHandler {
         target: "clipboard"
-        function toggle(): void { Popups.toggle("clipboard@" + (Hyprland.focusedMonitor?.name ?? "")); }
+        function toggle(): void { Popups.toggle("clipboard@" + focusedScreenName()); }
     }
     IpcHandler {
         target: "notifications"
-        function toggle(): void { Popups.toggle("notifications@" + (Hyprland.focusedMonitor?.name ?? "")); }
+        function toggle(): void { Popups.toggle("notifications@" + focusedScreenName()); }
         function count(): int { return Notifs.history.length; }
     }
     // qs ipc call kbd cycle|toggle|set <level>
@@ -85,6 +89,6 @@ ShellRoot {
     }
     IpcHandler {
         target: "power"
-        function toggle(): void { Popups.toggle("power@" + (Hyprland.focusedMonitor?.name ?? "")); }
+        function toggle(): void { Popups.toggle("power@" + focusedScreenName()); }
     }
 }

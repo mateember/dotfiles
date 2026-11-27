@@ -103,6 +103,7 @@ ColumnLayout {
                         decodeWidth: 160
                         decodeHeight: 90
                         paused: true
+                        staticPreviewOnly: true
                     }
 
                     Icon {

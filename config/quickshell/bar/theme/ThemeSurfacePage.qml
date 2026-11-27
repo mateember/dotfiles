@@ -60,7 +60,7 @@ ColumnLayout {
                     color: Theme.textStrong
                 }
                 StyledText {
-                    text: "Synced with !opacity"
+                    text: "Live surface alpha"
                     font.pixelSize: Math.max(10, Theme.fontSizeSmall - 1)
                     color: Theme.textDim
                 }

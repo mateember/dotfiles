@@ -18,13 +18,17 @@ BarButton {
     tooltipSubtext: "Middle-click to toggle"
     onClicked: button => button === Qt.MiddleButton ? Bt.toggle() : pop.toggle()
 
-    Icon { icon: Bt.icon; color: Bt.connected.length > 0 ? Theme.accent : Theme.text }
+    RowLayout {
+        spacing: 4
 
-    StyledText {
-        visible: Bt.enabled && Bt.primaryBattery >= 0
-        text: Bt.primaryBattery + "%"
-        font.pixelSize: Theme.fontSizeSmall
-        font.features: { "tnum": 1 }
+        Icon { icon: Bt.icon; color: Bt.connected.length > 0 ? Theme.accent : Theme.text }
+
+        StyledText {
+            visible: Bt.enabled && Bt.primaryBattery >= 0
+            text: Bt.primaryBattery + "%"
+            font.pixelSize: Theme.fontSizeSmall
+            font.features: { "tnum": 1 }
+        }
     }
 
     Popup {

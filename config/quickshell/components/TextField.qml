@@ -12,6 +12,9 @@ Rectangle {
     signal accepted()
 
     function focusInput() { input.forceActiveFocus(); }
+    function clearFocus() { if (input.activeFocus) input.focus = false; }
+
+    onVisibleChanged: if (!visible && input.activeFocus) input.focus = false
 
     implicitWidth: 200
     implicitHeight: 36

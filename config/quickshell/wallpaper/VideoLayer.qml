@@ -41,22 +41,24 @@ Item {
         }
     }
 
+    property bool _completed: false
+
     onSourceUrlChanged: {
         root.ready = false;
         root.primingFrame = false;
         primeFallbackTimer.stop();
         if (!sourceUrl) {
             player.stop();
-            player.source = "";
-        } else {
+        } else if (root._completed) {
             player.source = sourceUrl;
             applyPlaybackState();
         }
     }
 
-    onPausedChanged: applyPlaybackState()
+    onPausedChanged: if (root._completed) applyPlaybackState()
 
     Component.onCompleted: {
+        root._completed = true;
         if (root.sourceUrl) {
             player.source = root.sourceUrl;
             applyPlaybackState();
@@ -66,7 +68,6 @@ Item {
     Component.onDestruction: {
         primeFallbackTimer.stop();
         player.stop();
-        player.source = "";
     }
 
     Timer {

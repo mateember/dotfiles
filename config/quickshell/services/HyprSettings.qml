@@ -711,28 +711,33 @@ Singleton {
     }
     property bool _devicesReady: false
 
-    // ---- Live Hyprland Options Query ----
+    // ---- Live Hyprland Options Query (single batched IPC call) ----
+    readonly property var _optionKeys: [
+        "general:gaps_in", "general:gaps_out", "general:border_size",
+        "decoration:rounding", "decoration:inactive_opacity",
+        "decoration:blur:enabled", "decoration:blur:size", "decoration:blur:passes",
+        "animations:enabled",
+        "input:sensitivity", "input:accel_profile", "input:natural_scroll",
+        "input:touchpad:natural_scroll", "input:touchpad:tap-to-click",
+        "input:kb_layout", "input:kb_options"
+    ]
+
     Process {
         id: optProc
-        command: [
-            "sh", "-c",
-            "for k in general:gaps_in general:gaps_out general:border_size decoration:rounding decoration:inactive_opacity decoration:blur:enabled decoration:blur:size decoration:blur:passes animations:enabled input:sensitivity input:accel_profile input:natural_scroll input:touchpad:natural_scroll input:touchpad:tap-to-click input:kb_layout input:kb_options; do " +
-            "  printf '%s=' \"$k\"; timeout 2 hyprctl getoption \"$k\" -j 2>/dev/null | tr '\\n' ' '; echo ''; " +
-            "done"
-        ]
+        command: ["timeout", "3", "hyprctl", "--batch", root._optionKeys.map(k => "j/getoption " + k).join(" ; ")]
         stdout: StdioCollector {
             onStreamFinished: {
-                const lines = text.split("\n");
-                for (const line of lines) {
-                    const eq = line.indexOf("=");
-                    if (eq <= 0) continue;
-                    const k = line.slice(0, eq).trim();
-                    const raw = line.slice(eq + 1).trim();
-                    if (!raw) continue;
+                // hyprctl --batch concatenates JSON objects separated by blank lines.
+                const chunks = text.trim().split(/\n\s*\n+/);
+                for (let i = 0; i < chunks.length; i++) {
+                    const raw = chunks[i].trim();
+                    if (!raw || raw[0] !== "{") continue;
                     try {
                         const o = JSON.parse(raw);
-                        if (k === "general:gaps_in" && o.custom) root.gapsIn = parseInt(String(o.custom).split(" ")[0]) || 0;
-                        else if (k === "general:gaps_out" && o.custom) root.gapsOut = parseInt(String(o.custom).split(" ")[0]) || 0;
+                        const k = o.option || root._optionKeys[i] || "";
+                        const customStr = o.custom ?? o.css;
+                        if (k === "general:gaps_in" && customStr) root.gapsIn = parseInt(String(customStr).split(" ")[0]) || 0;
+                        else if (k === "general:gaps_out" && customStr) root.gapsOut = parseInt(String(customStr).split(" ")[0]) || 0;
                         else if (k === "general:border_size" && o.int !== undefined) root.borderSize = Number(o.int);
                         else if (k === "decoration:rounding" && o.int !== undefined) root.rounding = Number(o.int);
                         else if (k === "decoration:inactive_opacity" && o.float !== undefined) root.inactiveOpacity = Number(o.float);

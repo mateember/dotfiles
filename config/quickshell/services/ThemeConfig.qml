@@ -14,20 +14,20 @@ Singleton {
     id: root
 
     property bool pickingColor: false
-    property bool passiveMode: false
+    property bool passiveMode: Config.passiveMode
     property bool ready: false
     property bool loadedFromFile: false
 
-    readonly property string stateDir: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/quickshell"
-    readonly property string stateFile: stateDir + "/hcs-theme.json"
+    readonly property string stateDir: Config.sharedStateDir
+    readonly property string stateFile: Config.sharedStatePath("hcs-theme.json")
 
     property string activeProfileId: "default"
     property var current: defaultSettings()
     property var userProfiles: []
 
-    property bool _ignoreNextFileChange: false
     property int _revision: 0
     readonly property int revision: _revision
+    readonly property var _settingKeys: Object.keys(defaultSettings())
 
     function defaultSettings(): var {
         return {
@@ -264,7 +264,7 @@ Singleton {
         const base = root.activeProfile?.settings;
         const cur = root.current;
         if (!base || !cur) return false;
-        const keys = Object.keys(defaultSettings());
+        const keys = root._settingKeys;
         for (let i = 0; i < keys.length; i++) {
             const k = keys[i];
             const a = cur[k];
@@ -529,34 +529,13 @@ Singleton {
         Theme.animScale = s.animScale;
     }
 
-    function syncOpacitiesOut() {
-        if (root.passiveMode) return;
-        const s = root.current;
-        OpacityConfig.syncFromTheme(s.widgetsOpacity, s.barOpacity, s.notificationsOpacity, s.osdOpacity);
-    }
-
-    // Called by OpacityConfig when `qs ipc call opacity` changes opacity.
-    function syncOpacityFromExternal(w: real, b: real, n: real, o: real) {
-        const next = Object.assign({}, root.current, {
-            widgetsOpacity: clampNum(w, 0, 1, 2, root.current.widgetsOpacity),
-            barOpacity: clampNum(b, 0, 1, 2, root.current.barOpacity),
-            notificationsOpacity: clampNum(n, 0, 1, 2, root.current.notificationsOpacity),
-            osdOpacity: clampNum(o, 0, 1, 2, root.current.osdOpacity)
-        });
-        root.current = next;
-        root._revision++;
-        root.applyToTheme();
-        if (root.loadedFromFile) root.scheduleSave();
-    }
-
     // ---- Mutating Live Settings ----
 
-    function setSettings(patch: var, syncOpacity: bool) {
+    function setSettings(patch: var, _legacySync: bool) {
         const next = sanitizeSettings(Object.assign({}, root.current, patch));
         root.current = next;
         root._revision++;
         root.applyToTheme();
-        if (syncOpacity) root.syncOpacitiesOut();
         root.scheduleSave();
     }
 
@@ -569,8 +548,17 @@ Singleton {
             patch.accentPressed = derived.accentPressed;
             patch.fgOnAccent = derived.fgOnAccent;
         }
-        const opacityKeys = ["widgetsOpacity", "barOpacity", "notificationsOpacity", "osdOpacity"];
-        setSettings(patch, opacityKeys.indexOf(key) >= 0);
+        setSettings(patch, false);
+    }
+
+    function resetOpacities() {
+        const d = defaultSettings();
+        setSettings({
+            widgetsOpacity: d.widgetsOpacity,
+            barOpacity: d.barOpacity,
+            notificationsOpacity: d.notificationsOpacity,
+            osdOpacity: d.osdOpacity
+        }, false);
     }
 
     function setAutoAccentDerived(on: bool) {
@@ -718,7 +706,6 @@ Singleton {
         root.current = sanitizeSettings(p.settings);
         root._revision++;
         root.applyToTheme();
-        root.syncOpacitiesOut();
         root.saveNow();
         return true;
     }
@@ -763,7 +750,6 @@ Singleton {
         root.current = sanitizeSettings(p.settings);
         root._revision++;
         root.applyToTheme();
-        root.syncOpacitiesOut();
         root.saveNow();
     }
 
@@ -802,7 +788,6 @@ Singleton {
         root.current = sanitizeSettings(entry.settings);
         root._revision++;
         root.applyToTheme();
-        root.syncOpacitiesOut();
         root.saveNow();
         return entry;
     }
@@ -817,7 +802,6 @@ Singleton {
             root.activeProfileId = "default";
             root.current = defaultSettings();
             root.applyToTheme();
-            root.syncOpacitiesOut();
         }
         root._revision++;
         root.saveNow();
@@ -830,18 +814,8 @@ Singleton {
 
     // ---- Persistence ----
 
-    function scheduleSave() {
-        if (root.passiveMode) return;
-        saveTimer.restart();
-    }
-
-    function saveNow() {
-        if (root.passiveMode) return;
-        saveTimer.stop();
-        root.loadedFromFile = true;
-        root._ignoreNextFileChange = true;
-        ignoreChangeTimer.restart();
-        const payload = {
+    function buildPayload(): var {
+        return {
             version: 1,
             activeProfileId: root.activeProfileId,
             current: sanitizeSettings(root.current),
@@ -854,106 +828,94 @@ Singleton {
                 settings: sanitizeSettings(p.settings)
             }))
         };
-        store.setText(JSON.stringify(payload, null, 2));
     }
 
-    function loadJson(raw: string) {
-        try {
-            const d = JSON.parse(raw);
-            if (!d || typeof d !== "object") return;
+    function scheduleSave() {
+        if (root.passiveMode) return;
+        root.loadedFromFile = true;
+        store.scheduleSave(buildPayload());
+    }
 
-            const loadedProfiles = [];
-            if (Array.isArray(d.profiles)) {
-                const seenIds = { "default": true, "cosmic-light": true, "nordic-frost": true, "catppuccin-mocha": true, "minimal-sharp": true };
-                for (let i = 0; i < d.profiles.length; i++) {
-                    const p = d.profiles[i];
-                    if (!p || typeof p !== "object") continue;
-                    const pid = (typeof p.id === "string" && p.id.trim() !== "") ? p.id.trim() : "";
-                    const pname = (typeof p.name === "string" && p.name.trim() !== "") ? p.name.trim() : "";
-                    if (!pid || !pname || seenIds[pid]) continue;
-                    seenIds[pid] = true;
-                    loadedProfiles.push({
-                        id: pid,
-                        name: pname,
-                        description: typeof p.description === "string" ? p.description : "",
-                        builtin: false,
-                        createdAt: typeof p.createdAt === "string" ? p.createdAt : "",
-                        updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : "",
-                        settings: sanitizeSettings(p.settings)
-                    });
-                }
+    function saveNow() {
+        if (root.passiveMode) return;
+        root.loadedFromFile = true;
+        store.saveNow(buildPayload());
+    }
+
+    function applyLoadedData(d: var) {
+        if (!d || typeof d !== "object") return;
+
+        const loadedProfiles = [];
+        if (Array.isArray(d.profiles)) {
+            const seenIds = {};
+            for (let b = 0; b < root.builtinProfiles.length; b++)
+                seenIds[root.builtinProfiles[b].id] = true;
+            for (let i = 0; i < d.profiles.length; i++) {
+                const p = d.profiles[i];
+                if (!p || typeof p !== "object") continue;
+                const pid = (typeof p.id === "string" && p.id.trim() !== "") ? p.id.trim() : "";
+                const pname = (typeof p.name === "string" && p.name.trim() !== "") ? p.name.trim() : "";
+                if (!pid || !pname || seenIds[pid]) continue;
+                seenIds[pid] = true;
+                loadedProfiles.push({
+                    id: pid,
+                    name: pname,
+                    description: typeof p.description === "string" ? p.description : "",
+                    builtin: false,
+                    createdAt: typeof p.createdAt === "string" ? p.createdAt : "",
+                    updatedAt: typeof p.updatedAt === "string" ? p.updatedAt : "",
+                    settings: sanitizeSettings(p.settings)
+                });
             }
-            root.userProfiles = loadedProfiles;
-
-            const wantedId = (typeof d.activeProfileId === "string" && d.activeProfileId.trim() !== "")
-                ? d.activeProfileId.trim() : "default";
-            root.activeProfileId = profileById(wantedId) ? wantedId : "default";
-
-            if (d.current && typeof d.current === "object") {
-                root.current = sanitizeSettings(d.current);
-            } else {
-                const active = profileById(root.activeProfileId);
-                root.current = sanitizeSettings(active ? active.settings : defaultSettings());
-            }
-
-            root.loadedFromFile = true;
-            root._revision++;
-            root.applyToTheme();
-            root.syncOpacitiesOut();
-        } catch (e) {
-            console.warn("ThemeConfig: could not parse config:", e);
         }
+        root.userProfiles = loadedProfiles;
+
+        const wantedId = (typeof d.activeProfileId === "string" && d.activeProfileId.trim() !== "")
+            ? d.activeProfileId.trim() : "default";
+        root.activeProfileId = profileById(wantedId) ? wantedId : "default";
+
+        if (d.current && typeof d.current === "object") {
+            root.current = sanitizeSettings(d.current);
+        } else {
+            const active = profileById(root.activeProfileId);
+            root.current = sanitizeSettings(active ? active.settings : defaultSettings());
+        }
+
+        root.loadedFromFile = true;
+        root._revision++;
+        root.applyToTheme();
     }
 
-    Timer {
-        id: saveTimer
-        interval: 150
-        onTriggered: root.saveNow()
-    }
-
-    Timer {
-        id: ignoreChangeTimer
-        interval: 450
-        onTriggered: root._ignoreNextFileChange = false
-    }
-
-    Process {
-        running: !root.passiveMode
-        command: ["mkdir", "-p", root.stateDir]
-    }
-
-    FileView {
+    JsonStore {
         id: store
         path: root.stateFile
-        atomicWrites: true
-        printErrors: false
+        debounceMs: 150
         watchChanges: true
-        onFileChanged: {
-            if (root._ignoreNextFileChange) return;
-            reload();
-        }
-        onLoaded: {
-            root.loadJson(text());
+        echoSuppressMs: 450
+        passiveMode: root.passiveMode
+        onLoaded: data => {
+            root.applyLoadedData(data);
             root.ready = true;
         }
         onLoadFailed: {
-            // First run: keep Default look, and preserve any existing opacity-config.json values.
             root.loadedFromFile = false;
-            if (!root.passiveMode && OpacityConfig.ready && OpacityConfig.loadedFromFile) {
-                root.current = Object.assign({}, defaultSettings(), {
-                    widgetsOpacity: OpacityConfig.widgetsOpacity,
-                    barOpacity: OpacityConfig.barOpacity,
-                    notificationsOpacity: OpacityConfig.notificationsOpacity,
-                    osdOpacity: OpacityConfig.osdOpacity
-                });
-                root._revision++;
-            }
             root.applyToTheme();
             root.ready = true;
         }
     }
 
     Component.onCompleted: root.applyToTheme()
+
+    IpcHandler {
+        target: "opacity"
+        function toggle(): void {
+            if (SettingsState.open && SettingsState.activePage === "appearance" && SettingsState.activeSubTab === "surfaces") SettingsState.close();
+            else SettingsState.openPage("appearance", "surfaces");
+        }
+        function open(): void { SettingsState.openPage("appearance", "surfaces"); }
+        function close(): void { SettingsState.close(); }
+        function reset(): void { root.resetOpacities(); }
+    }
 
     IpcHandler {
         target: "theme"

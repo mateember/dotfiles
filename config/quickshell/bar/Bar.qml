@@ -106,11 +106,21 @@ PanelWindow {
         return true;
     }
 
+    function moduleHasPopup(id: string): bool {
+        return id !== "workspaces" && id !== "tray" && id !== "recorder"
+            && id !== "privacy" && id !== "quicksettings";
+    }
+
     component BarSection: Repeater {
         delegate: Loader {
             required property string modelData
             readonly property bool barIcons: true
-            visible: (BarConfig.enabledMap[modelData] ?? true) && root.moduleAvailable(modelData)
+            readonly property bool barShown: (BarConfig.enabledMap[modelData] ?? true) && root.moduleAvailable(modelData)
+            readonly property bool popupTargeted: Popups.current !== ""
+                && Popups.barIdFor(Popups.current) === modelData
+                && Popups.current.endsWith("@" + (root.screen?.name ?? ""))
+            visible: barShown
+            active: barShown || (root.moduleHasPopup(modelData) && popupTargeted)
             sourceComponent: root.moduleComponent(modelData)
         }
     }

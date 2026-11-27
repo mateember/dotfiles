@@ -78,7 +78,7 @@ Singleton {
     // v2/shade: rgba(0,0,0,0.32), used to dim the screen behind modal surfaces
     property color shade: Qt.rgba(0, 0, 0, 0.32)
 
-    // ---- configurable surface opacities (managed by services/OpacityConfig.qml & ThemeConfig.qml) ----
+    // ---- configurable surface opacities (managed by services/ThemeConfig.qml) ----
     property real widgetsOpacity: 0.96
     property real barOpacity: 0.66
     property real notificationsOpacity: 0.96

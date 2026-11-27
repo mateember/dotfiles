@@ -122,72 +122,37 @@ ColumnLayout {
         onPicked: id => root.tab = id
     }
 
-    // ---- Existing Theme Pages (reused directly) ----
-    ThemeProfilesPage   { visible: root.tab === "profiles"; Layout.fillWidth: true }
-    ThemeColorsPage     { visible: root.tab === "colors";   Layout.fillWidth: true }
-
-    // Surfaces + Opacity Presets & Live Test buttons
-    ColumnLayout {
-        visible: root.tab === "surfaces"
+    // ---- Theme Pages (lazy-loaded per active tab) ----
+    Loader {
         Layout.fillWidth: true
-        spacing: Theme.spaceM
-
-        SettingsSection {
-            title: "Opacity Presets & Live Preview"
-            description: "Quickly apply opacity profiles and preview Notifications or OSD toasts"
-
-            SettingsPillGroup {
-                Layout.margins: Theme.spaceXxs
-                selectedId: {
-                    if (Math.abs(OpacityConfig.widgetsOpacity - 0.96) < 0.01 && Math.abs(OpacityConfig.barOpacity - 0.66) < 0.01) return "default";
-                    if (Math.abs(OpacityConfig.widgetsOpacity - 0.72) < 0.01 && Math.abs(OpacityConfig.barOpacity - 0.50) < 0.01) return "frosted";
-                    if (Math.abs(OpacityConfig.widgetsOpacity - 0.45) < 0.01 && Math.abs(OpacityConfig.barOpacity - 0.00) < 0.01) return "clear";
-                    if (Math.abs(OpacityConfig.widgetsOpacity - 1.00) < 0.01 && Math.abs(OpacityConfig.barOpacity - 1.00) < 0.01) return "solid";
-                    return "";
-                }
-                model: [
-                    { id: "default", label: "Default" },
-                    { id: "frosted", label: "Frosted Glass" },
-                    { id: "clear",   label: "Clear" },
-                    { id: "solid",   label: "Solid" }
-                ]
-                onPicked: id => {
-                    if (id === "default") OpacityConfig.applyPreset(0.96, 0.66, 0.96, 0.96);
-                    else if (id === "frosted") OpacityConfig.applyPreset(0.72, 0.50, 0.75, 0.75);
-                    else if (id === "clear") OpacityConfig.applyPreset(0.45, 0.00, 0.55, 0.50);
-                    else if (id === "solid") OpacityConfig.applyPreset(1.00, 1.00, 1.00, 1.00);
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                Layout.margins: Theme.spaceXxs
-                spacing: Theme.spaceXxs
-
-                SettingsActionButton {
-                    icon: "notifications"
-                    text: "Test Notification"
-                    onClicked: Quickshell.execDetached([
-                        "notify-send", "-e",
-                        "-h", "string:x-canonical-private-synchronous:hcs-opacity-preview",
-                        "-a", "Appearance",
-                        "Notification opacity: " + Math.round(OpacityConfig.notificationsOpacity * 100) + "%",
-                        "Adjust Surfaces sliders below to preview live."
-                    ])
-                }
-                SettingsActionButton {
-                    icon: "volume_up"
-                    text: "Test OSD Toast"
-                    onClicked: Osd.show("opacity", "Toast opacity", OpacityConfig.osdOpacity, 1)
-                }
-            }
-        }
-
-        ThemeSurfacePage { Layout.fillWidth: true }
+        active: root.tab === "profiles"
+        visible: active
+        sourceComponent: ThemeProfilesPage {}
     }
-
-    ThemeLayoutPage     { visible: root.tab === "shape"; Layout.fillWidth: true }
-    ThemeTypographyPage { visible: root.tab === "type";  Layout.fillWidth: true }
+    Loader {
+        Layout.fillWidth: true
+        active: root.tab === "colors"
+        visible: active
+        sourceComponent: ThemeColorsPage {}
+    }
+    Loader {
+        Layout.fillWidth: true
+        active: root.tab === "surfaces"
+        visible: active
+        sourceComponent: ThemeSurfacePage {}
+    }
+    Loader {
+        Layout.fillWidth: true
+        active: root.tab === "shape"
+        visible: active
+        sourceComponent: ThemeLayoutPage {}
+    }
+    Loader {
+        Layout.fillWidth: true
+        active: root.tab === "type"
+        visible: active
+        sourceComponent: ThemeTypographyPage {}
+    }
 
     // ---- Full Desktop Theme Sync & Match Wallpaper Accent ----
     ColumnLayout {

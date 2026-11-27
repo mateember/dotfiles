@@ -98,8 +98,9 @@ BarButton {
         border.color: Qt.rgba(1, 1, 1, 0.16)
         clip: true
 
-        onTickChanged: canvas.requestPaint()
-        onSamplesChanged: canvas.requestPaint()
+        onTickChanged: if (visible) canvas.requestPaint()
+        onSamplesChanged: if (visible) canvas.requestPaint()
+        onVisibleChanged: if (visible) canvas.requestPaint()
 
         Canvas {
             id: canvas
@@ -142,8 +143,9 @@ BarButton {
         implicitWidth: 24
         implicitHeight: 24
 
-        onTickChanged: ringCanvas.requestPaint()
-        onValueChanged: ringCanvas.requestPaint()
+        onTickChanged: if (visible) ringCanvas.requestPaint()
+        onValueChanged: if (visible) ringCanvas.requestPaint()
+        onVisibleChanged: if (visible) ringCanvas.requestPaint()
 
         Canvas {
             id: ringCanvas

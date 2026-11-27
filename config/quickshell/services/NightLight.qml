@@ -42,30 +42,31 @@ Singleton {
     }
 
     function saveSchedule() {
-        nlStore.setText(JSON.stringify({
+        nlStore.saveNow({
             warmFrom: root.warmFrom,
             warmUntil: root.warmUntil,
             scheduleTemperature: root.scheduleTemperature,
             scheduleGamma: root.scheduleGamma
-        }, null, 2));
+        });
     }
 
-    FileView {
+    JsonStore {
         id: nlStore
         path: Quickshell.statePath("nightlight-config.json")
-        atomicWrites: true
-        printErrors: false
-        onLoaded: {
-            try {
-                const d = JSON.parse(text());
-                if (d && typeof d === "object") {
-                    if (d.warmFrom) root.warmFrom = String(d.warmFrom);
-                    if (d.warmUntil) root.warmUntil = String(d.warmUntil);
-                    if (d.scheduleTemperature) root.scheduleTemperature = Number(d.scheduleTemperature);
-                    if (d.scheduleGamma) root.scheduleGamma = Number(d.scheduleGamma);
-                    root.updateSchedule();
-                }
-            } catch (e) {}
+        onLoaded: d => {
+            if (!d || typeof d !== "object") return;
+            const re = /^([01]?\d|2[0-3]):([0-5]\d)$/;
+            if (d.warmFrom && re.test(String(d.warmFrom))) root.warmFrom = String(d.warmFrom);
+            if (d.warmUntil && re.test(String(d.warmUntil))) root.warmUntil = String(d.warmUntil);
+            if (d.scheduleTemperature !== undefined) {
+                const k = Number(d.scheduleTemperature);
+                if (!isNaN(k)) root.scheduleTemperature = Math.max(root.minTemperature, Math.min(root.maxTemperature, Math.round(k / 100) * 100));
+            }
+            if (d.scheduleGamma !== undefined) {
+                const g = Number(d.scheduleGamma);
+                if (!isNaN(g)) root.scheduleGamma = Math.max(50, Math.min(100, Math.round(g)));
+            }
+            root.updateSchedule();
         }
     }
 
@@ -86,8 +87,15 @@ Singleton {
         : (mode === "auto" && scheduleWarm) ? scheduleTemperature
         : 6000
     readonly property int targetGamma: (mode === "auto" && scheduleWarm) ? scheduleGamma : 100
-    onTargetTemperatureChanged: apply()
-    onTargetGammaChanged: apply()
+    onTargetTemperatureChanged: applyCoalesce.restart()
+    onTargetGammaChanged: applyCoalesce.restart()
+
+    Timer {
+        id: applyCoalesce
+        interval: 25
+        repeat: false
+        onTriggered: root.apply()
+    }
 
     function setMode(m: string) {
         persist.mode = m;
@@ -129,20 +137,32 @@ Singleton {
         property int temperature: 4500
     }
 
+    property int _retryBackoffMs: 1500
+    function pollNow() {
+        if (!poll.running) poll.running = true;
+    }
+
     // Live temperature from hyprsunset. Re-applies if it doesn't match (e.g. hyprsunset was
     // restarted), but not right after we just applied, so it can't loop.
     Process {
         id: poll
-        command: ["hyprctl", "hyprsunset", "temperature"]
+        command: ["timeout", "3", "hyprctl", "hyprsunset", "temperature"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const t = Number(text.trim());
-                if (!t) { root.available = false; retryTimer.restart(); return; }
+                if (!t) {
+                    root.available = false;
+                    retryTimer.interval = root._retryBackoffMs;
+                    root._retryBackoffMs = Math.min(60000, root._retryBackoffMs * 2);
+                    retryTimer.restart();
+                    return;
+                }
+                root._retryBackoffMs = 1500;
                 const wasAvailable = root.available;
                 root.available = true;
                 root.currentTemperature = t;
                 if (!wasAvailable || (t !== root.targetTemperature && Date.now() - root.lastApplyMs > 5000))
-                    root.apply();
+                    applyCoalesce.restart();
             }
         }
     }
@@ -150,12 +170,12 @@ Singleton {
     Timer {
         id: refreshTimer
         interval: 400
-        onTriggered: poll.running = true
+        onTriggered: root.pollNow()
     }
     Timer {
         id: retryTimer
         interval: 1500
-        onTriggered: poll.running = true
+        onTriggered: root.pollNow()
     }
     // Clock check: cheap (no process), so it can run often; catches up within 10 s after wake.
     Timer {
@@ -170,7 +190,7 @@ Singleton {
         running: true
         repeat: true
         triggeredOnStart: true
-        onTriggered: poll.running = true
+        onTriggered: root.pollNow()
     }
 
     // qs ipc call nightlight toggle | auto | on | off

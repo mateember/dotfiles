@@ -58,7 +58,7 @@ Singleton {
 
     function save() {
         const data = root.items.map(i => ({ id: i.id, section: i.section, enabled: i.enabled }));
-        store.setText(JSON.stringify(data));
+        store.saveNow(data);
     }
 
     function toggle(id: string) {
@@ -110,39 +110,36 @@ Singleton {
         save();
     }
 
-    FileView {
+    JsonStore {
         id: store
         path: root.stateFile
-        printErrors: false
-        onLoaded: {
-            try {
-                const saved = JSON.parse(text());
-                if (!Array.isArray(saved)) return;
-                const byId = {};
-                for (const d of root.defaultItems) byId[d.id] = d;
-                const seen = {};
-                const merged = [];
-                for (const s of saved) {
-                    if (!s || !byId[s.id] || seen[s.id]) continue;
-                    seen[s.id] = true;
-                    const sec = (s.section === "left" || s.section === "center" || s.section === "right")
-                                ? s.section : byId[s.id].section;
-                    merged.push(Object.assign({}, byId[s.id], {
-                        section: sec,
-                        enabled: s.enabled !== undefined ? Boolean(s.enabled) : true
-                    }));
+        pretty: false
+        onLoaded: saved => {
+            if (!Array.isArray(saved)) return;
+            const byId = {};
+            for (const d of root.defaultItems) byId[d.id] = d;
+            const seen = {};
+            const merged = [];
+            for (const s of saved) {
+                if (!s || !byId[s.id] || seen[s.id]) continue;
+                seen[s.id] = true;
+                const sec = (s.section === "left" || s.section === "center" || s.section === "right")
+                            ? s.section : byId[s.id].section;
+                merged.push(Object.assign({}, byId[s.id], {
+                    section: sec,
+                    enabled: s.enabled !== undefined ? Boolean(s.enabled) : true
+                }));
+            }
+            for (const d of root.defaultItems) {
+                if (!seen[d.id]) {
+                    const trayIdx = merged.findIndex(m => m.id === "tray");
+                    if (d.section === "right" && trayIdx >= 0)
+                        merged.splice(trayIdx, 0, Object.assign({}, d));
+                    else
+                        merged.push(Object.assign({}, d));
                 }
-                for (const d of root.defaultItems) {
-                    if (!seen[d.id]) {
-                        const trayIdx = merged.findIndex(m => m.id === "tray");
-                        if (d.section === "right" && trayIdx >= 0)
-                            merged.splice(trayIdx, 0, Object.assign({}, d));
-                        else
-                            merged.push(Object.assign({}, d));
-                    }
-                }
-                root.items = merged;
-            } catch (e) {}
+            }
+            root.items = merged;
         }
     }
 

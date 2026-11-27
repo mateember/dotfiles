@@ -34,6 +34,16 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
+            function cancel() {
+                password.clearFocus();
+                if (flow) flow.cancelAuthenticationRequest();
+            }
+
+            Shortcut {
+                sequences: ["Escape"]
+                onActivated: win.cancel()
+            }
+
             function submit() {
                 if (!flow || !flow.isResponseRequired) return;
                 busy = true;
@@ -44,7 +54,7 @@ Scope {
             Connections {
                 target: win.flow
                 function onAuthenticationFailed() { win.busy = false; shake.restart(); password.focusInput(); }
-                function onIsResponseRequiredChanged() { if (win.flow.isResponseRequired) { win.busy = false; password.focusInput(); } }
+                function onIsResponseRequiredChanged() { if (win.flow?.isResponseRequired) { win.busy = false; password.focusInput(); } }
             }
 
             Rectangle {
@@ -113,7 +123,7 @@ Scope {
                         placeholder: (win.flow?.inputPrompt || "Password").replace(/:\s*$/, "")
                         echoMode: (win.flow?.responseVisible ?? false) ? TextInput.Normal : TextInput.Password
                         onAccepted: win.submit()
-                        input.Keys.onEscapePressed: win.flow.cancelAuthenticationRequest()
+                        input.Keys.onEscapePressed: win.cancel()
                         Component.onCompleted: focusInput()
                     }
 
@@ -134,7 +144,7 @@ Scope {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: win.flow.cancelAuthenticationRequest()
+                                onClicked: win.cancel()
                             }
                         }
                         Rectangle {

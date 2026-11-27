@@ -18,7 +18,7 @@ Singleton {
     id: root
 
     property bool ready: false
-    property bool passiveMode: false   // true inside lock.qml so it won't run timers or mutate config
+    property bool passiveMode: Config.passiveMode   // true inside lock.qml so it won't run timers or mutate config
     readonly property string stateFile: Quickshell.statePath("wallpaper-config.json")
     readonly property string cacheDir: Quickshell.cachePath("wallpapers")
 

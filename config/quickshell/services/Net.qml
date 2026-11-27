@@ -319,7 +319,12 @@ Singleton {
         running: true
         command: ["nmcli", "monitor"]
         stdout: SplitParser {
-            onRead: _ => vpnRefreshDebounce.restart()
+            onRead: line => {
+                // Only refresh VPN state on connection/VPN/tunnel/interface state transitions,
+                // ignoring noisy Wi-Fi signal strength / connectivity / DHCP lease ticks.
+                if (/(vpn|wireguard|tun\d|wg\d|connected|disconnected|connection|profile|deactivating)/i.test(line))
+                    vpnRefreshDebounce.restart();
+            }
         }
         onExited: nmMonRestart.restart()
     }
@@ -340,22 +345,17 @@ Singleton {
     Process {
         id: vpnActionProc
         property string errBuf: ""
-        onStarted: {
-            errBuf = "";
-            if (stdinEnabled && vpnActionStdin.text !== "") {
-                write(vpnActionStdin.text + "\n");
-                vpnActionStdin.text = "";
-            }
-        }
-        stderr: StdioCollector {
-            onStreamFinished: vpnActionProc.errBuf = text.trim()
-        }
-        onExited: (code, _status) => {
+        property bool _exited: false
+        property bool _stderrDone: false
+        property int _exitCode: 0
+
+        function tryFinalize() {
+            if (!_exited || !_stderrDone) return;
             const targetUuid = root._pendingActionUuid;
             root.vpnBusyUuid = "";
             root._pendingActionUuid = "";
-            if (code !== 0) {
-                const msg = vpnActionProc.errBuf || "VPN operation failed";
+            if (_exitCode !== 0) {
+                const msg = errBuf || "VPN operation failed";
                 const low = msg.toLowerCase();
                 if (low.includes("no valid secrets") || low.includes("secrets were required") || low.includes("no secrets")) {
                     root.vpnSecretUuid = targetUuid;
@@ -364,6 +364,29 @@ Singleton {
                 }
             }
             root.refreshVpns();
+        }
+
+        onStarted: {
+            errBuf = "";
+            _exited = false;
+            _stderrDone = false;
+            _exitCode = 0;
+            if (stdinEnabled && vpnActionStdin.text !== "") {
+                write(vpnActionStdin.text + "\n");
+                vpnActionStdin.text = "";
+            }
+        }
+        stderr: StdioCollector {
+            onStreamFinished: {
+                vpnActionProc.errBuf = text.trim();
+                vpnActionProc._stderrDone = true;
+                vpnActionProc.tryFinalize();
+            }
+        }
+        onExited: (code, _status) => {
+            _exitCode = code;
+            _exited = true;
+            tryFinalize();
         }
     }
 

@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs
 
 // Minimon-style system monitor service:
 // Reads CPU %, CPU package temperature, RAM/Swap, Network RX/TX, Disk R/W, and Intel Arc GPU usage
@@ -117,13 +118,12 @@ Singleton {
     }
 
     function saveConfig() {
-        const data = JSON.stringify({
+        configStore.saveNow({
             interval: root.interval,
             netInBits: root.netInBits,
             monitorApp: root.monitorApp,
             sensors: root.sensors
-        }, null, 2);
-        Quickshell.execDetached(["sh", "-c", "mkdir -p \"$(dirname \"$1\")\" && printf '%s\\n' \"$2\" > \"$1\"", "sh", root.stateFile, data]);
+        });
     }
 
     function openSystemMonitor() {
@@ -263,28 +263,25 @@ Singleton {
         root.gpuHistory = pushSample(root.gpuHistory, root.gpu);
     }
 
-    FileView {
+    JsonStore {
         id: configStore
         path: root.stateFile
-        printErrors: false
-        onLoaded: {
-            try {
-                const d = JSON.parse(text());
-                if (typeof d.interval === "number" && d.interval >= 500) root.interval = d.interval;
-                if (typeof d.netInBits === "boolean") root.netInBits = d.netInBits;
-                if (typeof d.monitorApp === "string") root.monitorApp = d.monitorApp;
-                if (d.sensors && typeof d.sensors === "object") {
-                    const merged = JSON.parse(JSON.stringify(root.defaultSensors));
-                    for (const k of Object.keys(merged)) {
-                        if (d.sensors[k]) {
-                            merged[k].prefix = String(d.sensors[k].prefix || "none");
-                            merged[k].text = Boolean(d.sensors[k].text);
-                            merged[k].chart = String(d.sensors[k].chart || "none");
-                        }
+        onLoaded: d => {
+            if (!d || typeof d !== "object") return;
+            if (typeof d.interval === "number" && d.interval >= 500) root.interval = d.interval;
+            if (typeof d.netInBits === "boolean") root.netInBits = d.netInBits;
+            if (typeof d.monitorApp === "string") root.monitorApp = d.monitorApp;
+            if (d.sensors && typeof d.sensors === "object") {
+                const merged = JSON.parse(JSON.stringify(root.defaultSensors));
+                for (const k of Object.keys(merged)) {
+                    if (d.sensors[k]) {
+                        merged[k].prefix = String(d.sensors[k].prefix || "none");
+                        merged[k].text = Boolean(d.sensors[k].text);
+                        merged[k].chart = String(d.sensors[k].chart || "none");
                     }
-                    root.sensors = merged;
                 }
-            } catch (e) {}
+                root.sensors = merged;
+            }
         }
     }
 
@@ -340,19 +337,30 @@ Singleton {
         stdout: StdioCollector { onStreamFinished: root.tempPath = text.trim() }
     }
 
+    readonly property bool popupOpen: Popups.current.startsWith("stats@")
+    readonly property bool pollingActive: !Config.passiveMode && (BarConfig.isEnabled("stats") || popupOpen)
+
+    function sensorActive(id: string): bool {
+        if (root.popupOpen) return true;
+        const s = root.sensors[id] ?? root.defaultSensors[id];
+        return Boolean(s && (s.text || s.chart !== "none" || s.prefix !== "none"));
+    }
+
     Timer {
         interval: root.interval
-        running: true
+        running: root.pollingActive
         repeat: true
         triggeredOnStart: true
         onTriggered: {
-            stat.reload();
-            mem.reload();
-            net.reload();
-            disk.reload();
-            gpuIdle.reload();
-            gpuFreq.reload();
-            if (root.tempPath !== "") temp.reload();
+            if (root.sensorActive("cpu")) stat.reload();
+            if (root.sensorActive("mem")) mem.reload();
+            if (root.sensorActive("net")) net.reload();
+            if (root.sensorActive("disk")) disk.reload();
+            if (root.sensorActive("gpu")) {
+                gpuIdle.reload();
+                gpuFreq.reload();
+            }
+            if (root.sensorActive("temp") && root.tempPath !== "") temp.reload();
             root.sampleTick = (root.sampleTick + 1) % 1000000;
         }
     }

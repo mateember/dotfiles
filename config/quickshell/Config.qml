@@ -8,6 +8,15 @@ Singleton {
     id: root
 
     readonly property string home: Quickshell.env("HOME") ?? ""
+    readonly property string sharedStateDir: (Quickshell.env("XDG_STATE_HOME") || (home + "/.local/state")) + "/quickshell"
+    readonly property string sharedCacheDir: (Quickshell.env("XDG_CACHE_HOME") || (home + "/.cache")) + "/quickshell"
+    // True inside lock.qml (started by lock.sh with HCS_LOCK_MODE) or when HCS_PASSIVE=1,
+    // so singletons are passive from construction time instead of mutating passiveMode post-init.
+    readonly property bool passiveMode: (Quickshell.env("HCS_PASSIVE") ?? "") === "1"
+                                     || (Quickshell.env("HCS_LOCK_MODE") ?? "") !== ""
+
+    function sharedStatePath(name: string): string { return sharedStateDir + "/" + name; }
+    function sharedCachePath(name: string): string { return sharedCacheDir + "/" + name; }
 
     readonly property string clockFormat: "ddd, MMM d, HH:mm"
     // Empty = system locale; e.g. "hu_HU" for Hungarian day/month names

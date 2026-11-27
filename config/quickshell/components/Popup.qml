@@ -63,9 +63,35 @@ PanelWindow {
         return false;
     }
 
+    function blurFocusedDescendant(item: Item): void {
+        if (!item) return;
+        if (item.activeFocus) item.focus = false;
+        const kids = item.children;
+        for (let i = 0; i < kids.length; i++)
+            blurFocusedDescendant(kids[i]);
+    }
+
     function ensureFocus() {
         if (root.open && !bg.activeFocus && !hasFocusedDescendant(bg))
             bg.forceActiveFocus();
+    }
+
+    function handleOpenState(isOpen: bool) {
+        if (isOpen) {
+            latchedAsWindow = Popups.asWindow;
+            latchedFromQs = Popups.fromQuickSettings;
+            latchedCanGoBack = WidgetHistory.canGoBack;
+            latchedLeft = liveLeft;
+            Qt.callLater(() => {
+                root.ensureFocus();
+                if (root.openDropdown) root.allowHeightAnim = true;
+            });
+        } else {
+            // Release any focused TextInput before dropping keyboardFocus or unmapping
+            // so Qt Wayland does not warn on QWaylandTextInputv3::disableSurface.
+            blurFocusedDescendant(bg);
+            allowHeightAnim = false;
+        }
     }
 
     // Horizontal position: centered under the button (or screen-centered if hidden), kept on screen.
@@ -90,20 +116,8 @@ PanelWindow {
     onLiveLeftChanged: if (open) latchedLeft = liveLeft
 
     // Deferred so it runs after `bg` has been reparented into the floating window (window mode).
-    onOpenChanged: {
-        if (open) {
-            latchedAsWindow = Popups.asWindow;
-            latchedFromQs = Popups.fromQuickSettings;
-            latchedCanGoBack = WidgetHistory.canGoBack;
-            latchedLeft = liveLeft;
-            Qt.callLater(() => {
-                root.ensureFocus();
-                if (root.openDropdown) root.allowHeightAnim = true;
-            });
-        } else {
-            allowHeightAnim = false;
-        }
-    }
+    onOpenChanged: handleOpenState(open)
+    Component.onCompleted: if (open) handleOpenState(true)
 
     Connections {
         target: Popups
@@ -156,29 +170,35 @@ PanelWindow {
     }
 
     // Real Wayland XDG window when launched from the Launcher (`!`).
-    FloatingWindow {
-        id: floatWin
-        title: "HCS — " + root.name.charAt(0).toUpperCase() + root.name.slice(1)
-        visible: root.openAsWindow
-        readonly property int targetW: root.contentWidth + 2 * root.padding
-        readonly property int targetH: Math.max(120, Math.min(Math.ceil(body.implicitHeight) + 2 * root.padding, 740))
-        implicitWidth: targetW
-        implicitHeight: targetH
-        minimumSize: Qt.size(targetW, targetH)
-        maximumSize: Qt.size(targetW, targetH)
-        color: "transparent"
-        onVisibleChanged: if (visible) Qt.callLater(() => root.ensureFocus())
-        onClosed: root.close()
+    // Lazily instantiated only while window mode is active to avoid 18+ hidden windows per monitor.
+    LazyLoader {
+        id: floatLoader
+        active: root.effectiveAsWindow || root.openAsWindow
+
+        FloatingWindow {
+            id: floatWin
+            title: "HCS — " + root.name.charAt(0).toUpperCase() + root.name.slice(1)
+            visible: root.openAsWindow
+            readonly property int targetW: root.contentWidth + 2 * root.padding
+            readonly property int targetH: Math.max(120, Math.min(Math.ceil(body.implicitHeight) + 2 * root.padding, 740))
+            implicitWidth: targetW
+            implicitHeight: targetH
+            minimumSize: Qt.size(targetW, targetH)
+            maximumSize: Qt.size(targetW, targetH)
+            color: "transparent"
+            onVisibleChanged: if (visible) Qt.callLater(() => root.ensureFocus())
+            onClosed: root.close()
+        }
     }
 
     Rectangle {
         id: bg
-        parent: root.effectiveAsWindow ? floatWin.contentItem : root.contentItem
+        parent: (root.effectiveAsWindow && floatLoader.item) ? floatLoader.item.contentItem : root.contentItem
         x: 0
         y: 0
         width: parent ? parent.width : root.popupWidth
         height: root.effectiveAsWindow
-            ? (parent ? parent.height : floatWin.targetH)
+            ? (parent ? parent.height : (floatLoader.item ? floatLoader.item.targetH : Math.min(Math.ceil(body.implicitHeight) + 2 * root.padding, 740)))
             : Math.min(Math.ceil(body.implicitHeight) + 2 * root.padding, root.maxDropdownHeight)
         Behavior on height {
             enabled: !root.effectiveAsWindow && root.allowHeightAnim

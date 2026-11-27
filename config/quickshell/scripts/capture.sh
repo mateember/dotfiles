@@ -214,24 +214,29 @@ case "$cmd" in
         action="${7:-copy}"
         session_dir="${8:-}"
 
+        if [ ! -f "$src_png" ]; then
+            if [[ "$session_dir" =~ ^${CAPTURE_DIR}/snip_[0-9]+$ ]] && [ ! -L "$session_dir" ]; then
+                rm -rf "$session_dir"
+            fi
+            exit 1
+        fi
+
         tmp_file=$(mktemp -p "$CAPTURE_DIR" hcs_screenshot_XXXXXX.png) || exit 1
         chmod 0600 "$tmp_file"
-        if [ -f "$src_png" ]; then
-            if [ "$is_full" = "1" ]; then
-                cp "$src_png" "$tmp_file" || { rm -f "$tmp_file"; exit 1; }
+        if [ "$is_full" = "1" ]; then
+            cp "$src_png" "$tmp_file" || { rm -f "$tmp_file"; exit 1; }
+        else
+            if ! [[ "$px" =~ ^[0-9]+$ && "$py" =~ ^[0-9]+$ && "$pw" =~ ^[0-9]+$ && "$ph" =~ ^[0-9]+$ ]]; then
+                rm -f "$tmp_file"
+                exit 1
+            fi
+            ffmpeg_bin=$(find_bin ffmpeg || true)
+            if [ -n "$ffmpeg_bin" ]; then
+                "$ffmpeg_bin" -y -loglevel error -i "$src_png" -vf "crop=${pw}:${ph}:${px}:${py}" -frames:v 1 "$tmp_file" || { rm -f "$tmp_file"; exit 1; }
             else
-                if ! [[ "$px" =~ ^[0-9]+$ && "$py" =~ ^[0-9]+$ && "$pw" =~ ^[0-9]+$ && "$ph" =~ ^[0-9]+$ ]]; then
-                    rm -f "$tmp_file"
-                    exit 1
-                fi
-                ffmpeg_bin=$(find_bin ffmpeg || true)
-                if [ -n "$ffmpeg_bin" ]; then
-                    "$ffmpeg_bin" -y -loglevel error -i "$src_png" -vf "crop=${pw}:${ph}:${px}:${py}" -frames:v 1 "$tmp_file" || { rm -f "$tmp_file"; exit 1; }
-                else
-                    rm -f "$tmp_file"
-                    notify-send -a "Screenshot" -u critical "Screenshot crop failed" "ffmpeg is required to crop region screenshots" 2>/dev/null || true
-                    exit 1
-                fi
+                rm -f "$tmp_file"
+                notify-send -a "Screenshot" -u critical "Screenshot crop failed" "ffmpeg is required to crop region screenshots" 2>/dev/null || true
+                exit 1
             fi
         fi
 
@@ -239,7 +244,7 @@ case "$cmd" in
             rm -rf "$session_dir"
         fi
 
-        [ -f "$tmp_file" ] || exit 1
+        [ -s "$tmp_file" ] || { rm -f "$tmp_file"; exit 1; }
         finalize_shot "$tmp_file" "$action" "cropped"
         ;;
 

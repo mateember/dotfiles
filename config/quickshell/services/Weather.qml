@@ -11,7 +11,7 @@ import qs
 Singleton {
     id: root
 
-    property bool passiveMode: false // true inside lock.qml: read shared cache only, never spawn curl/python
+    property bool passiveMode: Config.passiveMode // true inside lock.qml: read shared cache only, never spawn curl/python
     property bool ready: false     // true once any data (cached or fresh) is parsed
     property bool stale: false     // last fetch failed; showing cached data or error
     property bool loading: false
