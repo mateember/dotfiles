@@ -128,6 +128,7 @@ Singleton {
         path: root.conservationPath
         watchChanges: true
         printErrors: false
+        onFileChanged: reload()
         onLoaded: {
             root.conservationAvailable = true;
             root.conservationEnabled = text().trim() === "1";
@@ -156,12 +157,12 @@ Singleton {
         stderr: StdioCollector {
             onStreamFinished: {
                 const e = text.trim();
-                if (e) root.conservationError = e;
+                if (e && !e.includes("Request dismissed")) root.conservationError = e;
             }
         }
         onExited: code => {
             root.conservationBusy = false;
-            if (code === 0) root.conservationError = "";
+            if (code === 0 || code === 126) root.conservationError = "";
             conservationFile.reload();
         }
     }

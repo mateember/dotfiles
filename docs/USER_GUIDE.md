@@ -191,7 +191,7 @@ The top panel ([`Bar.qml`](file:///home/mate/dotfiles/config/quickshell/bar/Bar.
 | **Volume** | Open audio mixer | Middle: Toggle mute. Scroll: volume | Output/input device selector, per-app PipeWire sliders, and `pavucontrol` shortcut. |
 | **Bluetooth** | Open Bluetooth menu | Middle: Toggle Bluetooth | Paired devices (with battery % and 2-click right-click forget) plus collapsible scan list. |
 | **Network & VPN** | Open network menu | — | Ethernet status, NetworkManager VPN/WireGuard manager (with inline password prompt), and Wi-Fi list. |
-| **Battery** | Open battery menu | — | Charge/health status, TLP power mode selector (`Power Saver` / `Balanced` / `Performance`) with `Auto` reset pill, `60/120 Hz` toggle, and session-only blur toggle. |
+| **Battery** | Open battery menu | — | Charge/health status, IdeaPad conservation mode toggle (`80%` ↔ `100%` charge limit), TLP power mode selector (`Power Saver` / `Balanced` / `Performance`) with `Auto` reset pill, `60/120 Hz` toggle, and session-only blur toggle. |
 | **Notifications** | Open notification center | Middle: Toggle Do Not Disturb | App-grouped expandable notification stacks, inline reply (`inline-reply`), swipe-to-dismiss toasts with countdown bar, Smart Auto-DND, and media card. |
 | **Quick Settings** | Open Quick Settings | — | Equivalent to `SUPER + ,`. |
 | **Power Menu** | Open power menu | — | Equivalent to `SUPER + CTRL + L` (two-click confirm for Log out / Restart / Shut down). |

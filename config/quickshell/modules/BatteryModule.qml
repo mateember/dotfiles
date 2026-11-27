@@ -12,6 +12,7 @@ BarButton {
     active: pop.open
     tooltip: `Battery ${Math.round(Battery.percent * 100)}% · ${Battery.status}`
     tooltipSubtext: `Power mode: ${PowerProfile.label}`
+        + (SystemManager.conservationAvailable && SystemManager.conservationEnabled ? " · 80% limit" : "")
     onClicked: pop.toggle()
 
     Icon {
@@ -30,6 +31,7 @@ BarButton {
 
         onOpenChanged: if (open) {
             PowerProfile.refresh();
+            SystemManager.refreshConservation();
             Brightness.refreshExternals();
             Hypr.refreshLayout();
         }
@@ -58,6 +60,51 @@ BarButton {
             text: "Battery health: " + Math.round(Battery.device?.healthPercentage ?? 0) + "%"
             font.pixelSize: Theme.fontSizeSmall
             color: Theme.textDim
+        }
+
+        Separator { visible: SystemManager.conservationAvailable }
+
+        // Battery conservation mode (Lenovo IdeaPad charge limit: 80% <-> 100%)
+        RowLayout {
+            visible: SystemManager.conservationAvailable
+            Layout.fillWidth: true
+            spacing: Theme.spaceXs
+            Icon {
+                icon: "battery_saver"
+                color: SystemManager.conservationEnabled ? Theme.accent : Theme.textDim
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 0
+                StyledText {
+                    text: "Conservation mode"
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
+                StyledText {
+                    text: SystemManager.conservationBusy
+                        ? "Updating charge limit…"
+                        : (SystemManager.conservationEnabled
+                            ? "Charge limit: 80%"
+                            : "Charge limit: 100%")
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.textDim
+                }
+            }
+            Toggle {
+                checked: SystemManager.conservationEnabled
+                enabled: !SystemManager.conservationBusy
+                onToggled: SystemManager.setConservationMode(!SystemManager.conservationEnabled)
+            }
+        }
+
+        StyledText {
+            visible: SystemManager.conservationAvailable && SystemManager.conservationError !== ""
+            Layout.fillWidth: true
+            text: SystemManager.conservationError
+            font.pixelSize: Theme.fontSizeSmall
+            color: Theme.destructive
+            wrapMode: Text.WordWrap
         }
 
         Separator {}
