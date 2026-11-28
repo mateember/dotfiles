@@ -66,7 +66,7 @@ hl.bind("CTRL + ALT + Tab", hl.dsp.exec_cmd("playerctl play-pause"))
 hl.bind("ALT + P", hl.dsp.exec_cmd("playerctl play-pause"))
 hl.bind("xf86audionext", hl.dsp.exec_cmd("playerctl next"))
 hl.bind("xf86audioprev", hl.dsp.exec_cmd("playerctl previous"))
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl s 10%-"))
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd('brightnessctl --min-value="$(( ($(brightnessctl m) + 99) / 100 ))" s 10%-'))
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl s +10%"))
 
 hl.bind(mainMod .. " + SHIFT + f23", hl.dsp.exec_cmd("wtype -k Control_R"))
