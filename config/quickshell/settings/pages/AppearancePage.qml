@@ -216,8 +216,8 @@ ColumnLayout {
 
             SettingsRow {
                 icon: "contrast"
-                title: "Sync GTK Dark / Light Scheme"
-                subtitle: "Updates org.gnome.desktop.interface color-scheme via gsettings"
+                title: "Sync GTK3 & GTK4 / Libadwaita Theme"
+                subtitle: "Updates gtk.css palette, settings.ini, dark/light scheme, accent & fonts"
 
                 Toggle {
                     checked: ThemeSync.syncGtk
@@ -227,8 +227,8 @@ ColumnLayout {
 
             SettingsRow {
                 icon: "widgets"
-                title: "Sync Qt6, KDE & Kvantum Theme"
-                subtitle: "Regenerates CosmicShell palette with make-cosmic-shell-theme.py"
+                title: "Sync Qt6, Qt5, KDE & Kvantum Theme"
+                subtitle: "Regenerates CosmicShell palettes, Kvantum SVG, fonts & icons via make-cosmic-shell-theme.py"
 
                 Toggle {
                     checked: ThemeSync.syncQt

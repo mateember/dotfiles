@@ -59,18 +59,18 @@ tree_branch_line=true
 [GeneralColors]
 window.color=#1b1b1b
 base.color=#272727
-alt.base.color=#222222
+alt.base.color=#2e2e2e
 button.color=#343434
-light.color=#575757
+light.color=#585858
 mid.light.color=#434343
 dark.color=#141414
-mid.color=#222222
+mid.color=#2e2e2e
 highlight.color=#ffad00
 inactive.highlight.color=#ffad00
 text.color=#eeeeee
 window.text.color=#eeeeee
 button.text.color=#eeeeee
-disabled.text.color=#747474
+disabled.text.color=#7a7a7a
 tooltip.text.color=#eeeeee
 highlight.text.color=#000000
 link.color=#ffad00
@@ -105,9 +105,9 @@ interior=true
 interior.element=button
 indicator.size=9
 text.normal.color=#eeeeee
-text.focus.color=white
-text.press.color=white
-text.toggle.color=white
+text.focus.color=#000000
+text.press.color=#000000
+text.toggle.color=#000000
 text.shadow=0
 text.margin=1
 text.iconspacing=4
@@ -137,8 +137,8 @@ text.normal.color=#eeeeee
 inherits=PanelButtonCommand
 frame=false
 interior=false
-text.normal.color=#a4a4a4
-text.focus.color=white
+text.normal.color=#afafaf
+text.focus.color=#000000
 text.bold=true
 
 [IndicatorSpinBox]
@@ -155,14 +155,14 @@ inherits=PanelButtonCommand
 frame=false
 interior.element=radio
 text.normal.color=#eeeeee
-text.focus.color=white
+text.focus.color=#000000
 
 [CheckBox]
 inherits=PanelButtonCommand
 frame=false
 interior.element=checkbox
 text.normal.color=#eeeeee
-text.focus.color=white
+text.focus.color=#000000
 
 [Focus]
 inherits=PanelButtonCommand
@@ -203,8 +203,8 @@ indicator.size=9
 [ToolboxTab]
 inherits=PanelButtonCommand
 text.normal.color=#eeeeee
-text.press.color=#a4a4a4
-text.focus.color=white
+text.press.color=#afafaf
+text.focus.color=#000000
 
 [Tab]
 inherits=PanelButtonCommand
@@ -219,7 +219,7 @@ frame.top=4
 frame.bottom=4
 frame.left=4
 frame.right=4
-text.normal.color=#747474
+text.normal.color=#7a7a7a
 text.focus.color=#eeeeee
 text.toggle.color=#ffffff
 frame.expansion=0
@@ -247,9 +247,9 @@ frame.bottom=3
 frame.left=1
 frame.right=1
 text.bold=true
-text.normal.color=#a4a4a4
+text.normal.color=#afafaf
 text.focus.color=#ffad00
-text.toggle.color=white
+text.toggle.color=#000000
 frame.expansion=0
 
 [SizeGrip]
@@ -264,7 +264,7 @@ frame=false
 interior.element=menubar
 frame.element=menubar
 text.normal.color=#eeeeee
-text.focus.color=white
+text.focus.color=#000000
 frame.bottom=0
 frame.expansion=0
 
@@ -288,9 +288,9 @@ frame.element=progress
 interior.element=progress
 text.margin=0
 text.normal.color=#eeeeee
-text.focus.color=white
-text.press.color=white
-text.toggle.color=white
+text.focus.color=#000000
+text.press.color=#000000
+text.toggle.color=#000000
 text.bold=false
 frame.expansion=8
 
@@ -314,9 +314,9 @@ text.margin.bottom=2
 text.margin.left=4
 text.margin.right=4
 text.normal.color=#eeeeee
-text.focus.color=white
-text.press.color=white
-text.toggle.color=white
+text.focus.color=#000000
+text.press.color=#000000
+text.toggle.color=#000000
 frame.expansion=0
 
 [Splitter]
@@ -351,7 +351,7 @@ frame.element=menuitem
 interior.element=menuitem
 indicator.element=menuitem
 text.normal.color=#eeeeee
-text.focus.color=white
+text.focus.color=#000000
 text.margin.top=1
 text.margin.bottom=1
 text.margin.left=15
@@ -383,7 +383,7 @@ text.margin.right=4
 text.margin.top=0
 text.margin.bottom=0
 text.normal.color=#eeeeee
-text.focus.color=white
+text.focus.color=#000000
 frame.expansion=0
 
 [TitleBar]
@@ -392,8 +392,8 @@ frame=false
 interior.element=titlebar
 indicator.size=12
 indicator.element=mdi
-text.normal.color=#a4a4a4
-text.focus.color=white
+text.normal.color=#afafaf
+text.focus.color=#000000
 text.bold=true
 text.italic=true
 frame.expansion=0
@@ -422,8 +422,8 @@ inherits=GenericFrame
 frame=false
 text.shadow=0
 text.margin=0
-text.normal.color=#a4a4a4
-text.focus.color=white
+text.normal.color=#afafaf
+text.focus.color=#000000
 text.bold=true
 frame.expansion=0
 
