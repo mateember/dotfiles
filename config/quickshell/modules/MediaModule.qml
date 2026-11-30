@@ -58,7 +58,7 @@ BarButton {
                         color: Theme.component
                         Image {
                             anchors.fill: parent
-                            source: mediaContent.player?.trackArtUrl ?? ""
+                            source: Media.artUrl
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             sourceSize.width: 144
@@ -66,7 +66,7 @@ BarButton {
                         }
                         Icon {
                             anchors.centerIn: parent
-                            visible: !(mediaContent.player?.trackArtUrl)
+                            visible: !Media.artUrl
                             icon: "music_note"
                             size: 32
                             color: Theme.textDim

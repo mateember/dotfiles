@@ -34,7 +34,7 @@ Rectangle {
             Image {
                 id: artImg
                 anchors.fill: parent
-                source: root.player?.trackArtUrl ?? ""
+                source: Media.artUrl
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
                 sourceSize.width: 112

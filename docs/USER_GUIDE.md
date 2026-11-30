@@ -187,7 +187,7 @@ The top panel ([`Bar.qml`](file:///home/mate/dotfiles/config/quickshell/bar/Bar.
 | **System Tray** | Focus / activate item | Right: App context menu | Hosts StatusNotifierItem (SNI) tray icons. |
 | **Display & Brightness** | Open display menu | Scroll: adjust brightness | Laptop + external DDC/CI brightness, keyboard backlight (`Off`/`Low`/`High`), `60/120 Hz` toggle, and quick capture actions. |
 | **Tiling Layout** | Toggle `scrolling` ↔ `dwindle` | Right: Layout list & actions | Switch between `dwindle`, `master`, `scrolling`, and `monocle`, plus column/split actions. |
-| **Media Player** | Open media popup | Right/Middle: Play/Pause | Album art, title/artist, seek bar, volume, and player switcher (MPRIS). |
+| **Media Player** | Open media popup | Right/Middle: Play/Pause | Album art, title/artist, seek bar, volume, and player switcher (MPRIS). Remote (`http(s)://`) album art is downloaded with `curl` into `~/.cache/quickshell/hcs-art/` (pruned after 7 days) and shown from disk; the shell itself never loads images over the network, because Qt 6.12's TLS code crashed Quickshell while fetching cover art. |
 | **Volume** | Open audio mixer | Middle: Toggle mute. Scroll: volume | Output/input device selector, per-app PipeWire sliders, and `pavucontrol` shortcut. |
 | **Bluetooth** | Open Bluetooth menu | Middle: Toggle Bluetooth | Paired devices (with battery % and 2-click right-click forget) plus collapsible scan list. |
 | **Network & VPN** | Open network menu | — | Ethernet status, NetworkManager VPN/WireGuard manager (with inline password prompt), and Wi-Fi list. |

@@ -265,7 +265,8 @@ if app_name.lower().strip() in trusted_senders:
     }
 
     function iconSource(n): string {
-        if (n.image) return n.image;
+        // Never load notification images over the network (see Media.artUrl).
+        if (n.image && !/^https?:\/\//i.test(n.image)) return n.image;
         const i = n.appIcon || n.desktopEntry || "";
         if (i === "") return "";
         if (i.startsWith("/")) return "file://" + i;
