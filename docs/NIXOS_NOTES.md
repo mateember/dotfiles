@@ -107,7 +107,7 @@ in {
   - **Calendar**: `hcs-calendar-events` wrapper providing Python + `pygobject3` with `evolution-data-server`, `libical`, `glib`, `gobject-introspection`, `libsoup_3`, and `json-glib` typelibs to run [`calendar-events.py`](file:///home/mate/dotfiles/config/quickshell/scripts/calendar-events.py) against `services.gnome.evolution-data-server.enable = true` (plus `gnome-online-accounts` and `gnome-calendar`).
   - **Weather**: [`hungaromet.py`](file:///home/mate/dotfiles/config/quickshell/scripts/hungaromet.py) uses `python3` stdlib only.
 - **Launcher, Clipboard & System Monitor**:
-  - `HCS_EMOJI_FILE` environment variable pointing to Unicode's `emoji-test.txt` (`unicode-emoji`), plus `wtype` and `wl-clipboard` for the `:name` / `SUPER + .` emoji picker.
+  - `HCS_EMOJI_FILE` environment variable pointing to Unicode's `emoji-test.txt` (`unicode-emoji`), plus `wl-clipboard` for the `:name` / `SUPER + .` emoji picker (pasting uses Hyprland's native `send_shortcut`).
   - `libqalculate` (`qalc`) for inline launcher math, `cliphist` + `wl-paste` (started in [`autostart.lua`](file:///home/mate/dotfiles/config/hypr/conf/autostart.lua)) for clipboard history, and `kitty` + `btop` (or `cosmic-observatory` / `gnome-system-monitor`) for terminal commands and the System Stats monitor button.
 - **Background Selector, Bing Fetcher & Animated Wallpapers**:
   - `zenity` (native folder/media pickers), `curl` & `jq` ([`bingpaper.sh`](file:///home/mate/dotfiles/scripts/bingpaper.sh)), `ffmpeg` / `ffprobe` (APNG detection and animated WebP/GIF fallback conversion matching Hyprland's refresh rate), and `qt6.qtshadertools` (`qsb`, only needed when recompiling [GLSL fragment shaders](file:///home/mate/dotfiles/config/quickshell/wallpaper/shaders/compile.sh)).

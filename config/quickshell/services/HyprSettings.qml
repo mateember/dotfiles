@@ -648,8 +648,16 @@ Singleton {
             const name = event.name;
             if (name === "activelayout") {
                 const parts = String(event.data || "").split(",");
+                const kbName = parts.length >= 2 ? parts[0].trim().toLowerCase() : "";
+                // Ignore ephemeral Wayland virtual keyboards (e.g. wtype -> hl-virtual-keyboard-wtype),
+                // whose unnamed synthetic XKB keymaps emit a bogus "error" layout name.
+                if (kbName.startsWith("hl-virtual-keyboard") || kbName.includes("virtual-keyboard"))
+                    return;
                 const layout = parts.length >= 2 ? parts.slice(1).join(",").trim() : String(event.data || "").trim();
-                if (layout && layout !== root.activeKeymap) {
+                const lower = layout.toLowerCase();
+                if (!layout || lower === "error" || lower === "unknown")
+                    return;
+                if (layout !== root.activeKeymap) {
                     root.activeKeymap = layout;
                     root.layoutSwitched(layout);
                 }
@@ -703,10 +711,16 @@ Singleton {
                 try {
                     const d = JSON.parse(text.trim());
                     if (d && Array.isArray(d.keyboards)) {
-                        const mainKb = d.keyboards.find(k => k.main) || d.keyboards[0];
+                        const realKbs = d.keyboards.filter(k => {
+                            const n = String(k.name || "").toLowerCase();
+                            return !n.startsWith("hl-virtual-keyboard") && !n.includes("virtual-keyboard");
+                        });
+                        const mainKb = realKbs.find(k => k.main) || realKbs[0] || d.keyboards.find(k => k.main) || d.keyboards[0];
                         if (mainKb) {
                             root.activeKeyboardName = mainKb.name || "";
-                            root.activeKeymap = mainKb.active_keymap || "";
+                            const km = String(mainKb.active_keymap || "").trim();
+                            if (km && km.toLowerCase() !== "error" && km.toLowerCase() !== "unknown")
+                                root.activeKeymap = km;
                             if (mainKb.layout)
                                 root.kbLayouts = String(mainKb.layout).split(",").map(s => s.trim()).filter(Boolean);
                             if (mainKb.options !== undefined)

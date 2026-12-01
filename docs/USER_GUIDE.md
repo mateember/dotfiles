@@ -90,7 +90,7 @@ qs -p ~/.config/quickshell/lock.qml ipc call lock <lock|lockForSleep|wakeFromSle
 | `SUPER + Tab` / `SUPER + W` | **Overview** | Niri-style workspace overview showing all active monitors side-by-side (or a centered stack on single monitor), with live previews, cross-monitor search filter, drag-and-drop reordering across monitors/workspaces/columns (including monitor headers and per-monitor new workspaces), keyboard navigation (`Alt+←/→` between monitors), and close/move controls. |
 | `SUPER + ,` (Comma) | **Quick Settings** | Control center dropdown with quick tiles, volume/brightness sliders, and media controls. |
 | `SUPER + N` | **Notification Center** | Notification history, Do Not Disturb toggle, and media playback card. |
-| `SUPER + .` (Period) | **Emoji Picker** | Opens the launcher directly in `:` emoji mode; Enter types and copies the emoji. |
+| `SUPER + .` (Period) | **Emoji Picker** | Opens the launcher directly in `:` emoji mode; Enter copies and pastes the emoji (`Shift + Enter` copies only). |
 | `SUPER + SHIFT + C` | **Clipboard History** | `cliphist` manager with search and image previews. |
 | `SUPER + SHIFT + P` | **Color Picker** | `hyprpicker` eyedropper; copies `#RRGGBB` hex to clipboard and shows an OSD preview. |
 | `SUPER + Print` | **Capture Studio** | Interactive screenshot and screen recording overlay. |
@@ -100,7 +100,7 @@ qs -p ~/.config/quickshell/lock.qml ipc call lock <lock|lockForSleep|wakeFromSle
 | `SUPER + C` | Terminal | Launches `kitty`. |
 | `SUPER + E` | File Manager | Launches a new `nautilus` window (`nautilus --new-window`). |
 | `SUPER + B` | Web Browser | Launches `brave-origin`. |
-| `SUPER + SHIFT + F23` | Right Control | Sends `Control_R` via `wtype`. |
+| `SUPER + SHIFT + F23` | Right Control | Sends `Control_R` via Hyprland `send_shortcut`. |
 
 ### Windows & Workspaces
 
@@ -221,7 +221,7 @@ The top panel ([`Bar.qml`](file:///home/mate/dotfiles/config/quickshell/bar/Bar.
   - `=expr` (or plain arithmetic, `15% of 240`, `sqrt(2)`, unit/currency conversions like `100 eur to huf`, `50 km to mi`, `32 f to c`): evaluates via `qalc`; Enter copies result.
   - `?query` (or automatic fallback when no app matches): searches the web in your default browser.
   - `>cmd`: executes a shell command (`Shift + Enter` runs it inside `kitty`).
-  - `:name` (or `SUPER + .`): searches Unicode emojis; Enter copies and types via `wtype`, `Shift + Enter` copies only.
+  - `:name` (or `SUPER + .`): searches Unicode emojis; Enter copies and pastes via Hyprland `send_shortcut` (`Ctrl+Shift+V` in terminals, `Ctrl+V` elsewhere), `Shift + Enter` copies only.
   - `!name` (also `/name`, `@name`): launches Quickshell panels and tools as centered floating windows (`!bar`, `!background`, `!opacity`, `!theme`, `!overview`, `!capture`, `!record`, `!lock`, `!wallpaper`, `!colorpicker`, `!power`, etc.).
 - **Capture Studio** (`SUPER + Print`): Region, window, full-screen, and color picker screenshots (`Copy`, `Save & Copy` to `~/Pictures/Screenshots/`, or `Annotate` with `satty` / `swappy` fallback, with `0s`/`3s`/`5s` delay), plus screen recording (`wf-recorder` / `wl-screenrec` to `~/Videos/Recordings/` with optional system or mic audio).
 - **Lock Screen** (`SUPER + L` or idle timeout): Runs in an isolated Quickshell process (`lock.qml` via `lock.sh`). Runs password (`qs-lock`) and Howdy IR (`qs-lock-face`) PAM checks in parallel so typing a password unlocks immediately even while Howdy is scanning, automatically hides face UI when Howdy/face models are absent (or toggled off in Settings → Lock Screen), avoids pre-suspend Howdy unlocks via `lockForSleep`, shows privacy-safe glanceability pills (upcoming event *time only* without event titles, unread notification *count only*, compact weather chip, Caps Lock & keyboard layout badges), pause-only MPRIS media controls, and Suspend / Reboot / Shut Down actions.

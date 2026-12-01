@@ -459,6 +459,46 @@ Singleton {
         else Hyprland.dispatch("layoutmsg " + msg);
     }
 
+    // Send a key shortcut directly to the active (or targeted) window via Hyprland,
+    // without spawning a virtual keyboard (works in Chromium/Electron, Wayland, and XWayland).
+    function sendShortcut(mods: string, key: string, windowSelector) {
+        const m = String(mods ?? "");
+        const k = String(key ?? "");
+        if (!k) return;
+        const win = String(windowSelector ?? "");
+        if (root.lua) {
+            let args = "mods = " + luaValue(m) + ", key = " + luaValue(k);
+            if (win) args += ", window = " + luaValue(win);
+            Hyprland.dispatch("hl.dsp.send_shortcut({ " + args + " })");
+        } else {
+            Hyprland.dispatch("sendshortcut " + m + ", " + k + (win ? (", " + win) : ""));
+        }
+    }
+
+    // Paste the clipboard into the currently focused window (Ctrl+Shift+V for terminals, Ctrl+V otherwise).
+    function pasteIntoActiveWindow() {
+        if (root.lua) {
+            Quickshell.execDetached([
+                "hyprctl", "eval",
+                "local w = hl.get_active_window(); "
+                + "local cls = tostring((w and (w.class or w.initial_class)) or \"\"):lower(); "
+                + "local terms = { "
+                +   "kitty=true, foot=true, footclient=true, alacritty=true, "
+                +   "wezterm=true, [\"org.wezfurlong.wezterm\"]=true, "
+                +   "ghostty=true, [\"com.mitchellh.ghostty\"]=true, "
+                +   "konsole=true, [\"org.kde.konsole\"]=true, "
+                +   "[\"gnome-terminal\"]=true, [\"org.gnome.terminal\"]=true, "
+                +   "[\"org.gnome.console\"]=true, kgx=true, "
+                +   "xterm=true, urxvt=true, st=true, [\"st-256color\"]=true, "
+                +   "tilix=true, terminator=true, rio=true "
+                + "}; "
+                + "hl.dispatch(hl.dsp.send_shortcut({ mods = terms[cls] and \"CTRL SHIFT\" or \"CTRL\", key = \"v\" }))"
+            ]);
+        } else {
+            sendShortcut("CTRL", "v");
+        }
+    }
+
     // Under UWSM (the NixOS "Hyprland (uwsm-managed)" session) stop it cleanly; otherwise exit directly.
     function exit() {
         const direct = root.lua ? "hyprctl dispatch 'hl.dsp.exit()'" : "hyprctl dispatch exit";

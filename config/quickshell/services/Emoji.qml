@@ -6,7 +6,7 @@ import Quickshell.Io
 import qs
 
 // Emoji list from Unicode's emoji-test.txt (path from the flake: $HCS_EMOJI_FILE).
-// search("fire") → [{ char, name, group }]. Typing goes through wtype into the focused window.
+// search("fire") → [{ char, name, group }]. Copies via wl-copy and pastes via Hypr.pasteIntoActiveWindow().
 Singleton {
     id: root
 
@@ -28,10 +28,17 @@ Singleton {
         return hits.slice(0, limit).map(h => h.e);
     }
 
-    // Copy, and type it into the window that had focus before the launcher opened.
-    function insert(ch: string, typeIt: bool) {
+    // Copy to clipboard, and paste into the window that regains focus once the launcher closes.
+    function insert(ch: string, pasteIt: bool) {
         Quickshell.execDetached(["wl-copy", "--", ch]);
-        if (typeIt) Quickshell.execDetached(["sh", "-c", 'sleep 0.25; wtype -- "$1"', "sh", ch]);
+        if (pasteIt) pasteTimer.restart();
+    }
+
+    Timer {
+        id: pasteTimer
+        interval: 220
+        repeat: false
+        onTriggered: Hypr.pasteIntoActiveWindow()
     }
 
     FileView {
