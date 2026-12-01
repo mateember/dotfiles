@@ -48,6 +48,10 @@ BarButton {
                 readonly property bool shouldScan: pop.open && Bt.enabled && discoveredOpen
 
                 function handleBack(): bool {
+                    if (Bt.pairingPrompt !== null) {
+                        Bt.respondPrompt(false, "");
+                        return true;
+                    }
                     if (confirmForgetAddr !== "") {
                         clearConfirmForget();
                         return true;
@@ -66,17 +70,17 @@ BarButton {
                 }
 
                 function statusText(dev, batPct: int): string {
-                    if (dev.state === BluetoothDeviceState.Connecting) return "Connecting…";
+                    if (Bt.isPairing(dev)) return "Pairing…";
+                    if (Bt.isConnecting(dev)) return "Connecting…";
                     if (dev.state === BluetoothDeviceState.Disconnecting) return "Disconnecting…";
-                    if (dev.pairing) return "Pairing…";
                     if (dev.connected) return "Connected" + (batPct >= 0 ? ` · ${batPct}%` : "");
                     if (dev.paired || dev.bonded) return "Paired";
-                    return "Click to pair";
+                    return "Click to pair & connect";
                 }
 
-                onShouldScanChanged: Bt.setDiscovering(shouldScan)
-                Component.onCompleted: if (shouldScan) Bt.setDiscovering(true)
-                Component.onDestruction: Bt.setDiscovering(false)
+                onShouldScanChanged: Bt.setScanRequested("popup", shouldScan)
+                Component.onCompleted: if (shouldScan) Bt.setScanRequested("popup", true)
+                Component.onDestruction: Bt.setScanRequested("popup", false)
 
                 Timer {
                     id: forgetResetTimer
@@ -86,9 +90,6 @@ BarButton {
 
                 Connections {
                     target: Bt
-                    function onEnabledChanged() {
-                        if (btContent.shouldScan) Bt.setDiscovering(true);
-                    }
                     function onPairedDevicesChanged() {
                         if (pop.open && Bt.pairedDevices.length === 0)
                             btContent.discoveredOpen = true;
@@ -99,6 +100,17 @@ BarButton {
                     title: "Bluetooth"
                     Toggle { checked: Bt.enabled; onToggled: Bt.toggle(); anchors.verticalCenter: parent.verticalCenter }
                     IconButton { icon: "settings"; onClicked: { Popups.close(); SettingsState.openPage("bluetooth", ""); } }
+                }
+
+                BluetoothPairingCard {}
+
+                StyledText {
+                    visible: Bt.lastError !== ""
+                    Layout.fillWidth: true
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.danger
+                    wrapMode: Text.WordWrap
+                    text: Bt.lastError
                 }
 
                 StyledText {
@@ -133,7 +145,7 @@ BarButton {
                         icon: confirmingForget ? "delete" : Bt.deviceIcon(modelData)
                         iconColor: confirmingForget ? Theme.destructive : (highlighted ? Theme.accent : Theme.text)
                         text: modelData.name || modelData.address
-                        highlighted: modelData.connected && !confirmingForget
+                        highlighted: modelData.connected && !Bt.isPairing(modelData) && !Bt.isConnecting(modelData) && !confirmingForget
                         subtextColor: confirmingForget ? Theme.destructive : Theme.textDim
                         subtext: confirmingForget ? "Right-click again to forget" : btContent.statusText(modelData, batPct)
 
@@ -219,8 +231,10 @@ BarButton {
                     delegate: ListItem {
                         id: discRow
                         required property BluetoothDevice modelData
+                        readonly property bool pairingNow: Bt.isPairing(modelData)
                         width: ListView.view.width
                         icon: Bt.deviceIcon(modelData)
+                        iconColor: pairingNow ? Theme.accent : Theme.text
                         text: modelData.name || modelData.address
                         subtext: btContent.statusText(modelData, -1)
                         onClicked: button => {
@@ -228,6 +242,16 @@ BarButton {
                                 btContent.clearConfirmForget();
                                 Bt.activate(discRow.modelData);
                             }
+                        }
+
+                        IconButton {
+                            visible: discRow.pairingNow
+                            icon: "close"
+                            tooltip: "Cancel pairing"
+                            implicitWidth: 28
+                            implicitHeight: 28
+                            iconSize: 16
+                            onClicked: Bt.cancelPairing()
                         }
                     }
                 }
