@@ -313,6 +313,8 @@ Singleton {
     }
 
     property bool _gtkPending: false
+    property bool hasAdwGtk3: false
+    property string activeGtkTheme: ""
 
     function _gvariantStr(s: string): string {
         return "'" + String(s || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
@@ -321,9 +323,42 @@ Singleton {
     function applyGtk() {
         const cur = ThemeConfig.current;
         if (!cur || !root.homeDir) return;
-
+        if (adwProbeProc.running || gtkProc.running) {
+            root._gtkPending = true;
+            return;
+        }
         const light = isLightColor(cur.bg || "#1B1B1B");
-        const gtkTheme = light ? "adw-gtk3" : "adw-gtk3-dark";
+        const target = light ? "adw-gtk3" : "adw-gtk3-dark";
+        adwProbeProc.command = [
+            "sh", "-c",
+            'target="$1"; ' +
+            'for d in "$HOME/.themes" "${XDG_DATA_HOME:-$HOME/.local/share}/themes" ' +
+            '  /run/current-system/sw/share/themes "/etc/profiles/per-user/${USER:-$(id -un)}/share/themes" ' +
+            '  /usr/share/themes; do ' +
+            '  [ -f "$d/$target/gtk-3.0/gtk.css" ] && exit 0; ' +
+            'done; ' +
+            'OLD_IFS="$IFS"; IFS=:; ' +
+            'for d in ${XDG_DATA_DIRS:-}; do ' +
+            '  [ -n "$d" ] && [ -f "$d/themes/$target/gtk-3.0/gtk.css" ] && exit 0; ' +
+            'done; ' +
+            'IFS="$OLD_IFS"; exit 1',
+            "_",
+            target
+        ];
+        adwProbeProc.running = true;
+    }
+
+    function _applyGtkResolved(hasAdw: bool) {
+        const cur = ThemeConfig.current;
+        if (!cur || !root.homeDir) return;
+
+        // Only select adw-gtk3(-dark) when actually installed; GTK 3 strips the
+        // "dark" variant when falling back from a missing theme name, leaving
+        // GTK 3 apps (like xdg-desktop-portal-gtk's AppChooser) stuck in light Adwaita.
+        const light = isLightColor(cur.bg || "#1B1B1B");
+        const gtkTheme = hasAdw ? (light ? "adw-gtk3" : "adw-gtk3-dark") : "Adwaita";
+        root.hasAdwGtk3 = hasAdw;
+        root.activeGtkTheme = gtkTheme;
         const colorScheme = light ? "prefer-light" : "prefer-dark";
         const accentName = _nearestGnomeAccent(cur.accent || "#FFAD00");
         const pt = _gtkPointSize(cur);
@@ -525,6 +560,13 @@ Singleton {
     }
 
     Process {
+        id: adwProbeProc
+        onExited: code => {
+            root._applyGtkResolved(code === 0);
+        }
+    }
+
+    Process {
         id: gtkProc
         stderr: SplitParser {
             onRead: line => console.warn("[ThemeSync gtk]", line)
@@ -600,6 +642,8 @@ Singleton {
                 syncHyprland: root.syncHyprland,
                 syncGtk: root.syncGtk,
                 syncQt: root.syncQt,
+                hasAdwGtk3: root.hasAdwGtk3,
+                activeGtkTheme: root.activeGtkTheme,
                 syncing: root.syncing,
                 lastSyncStatus: root.lastSyncStatus
             });
