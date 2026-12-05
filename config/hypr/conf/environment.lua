@@ -3,7 +3,7 @@ hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("XCURSOR_THEME", "BreezeX-Black")
 hl.env("XCURSOR_SIZE", "24")
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
-hl.env("QT_QPA_PLATFORM", "wayland")
+hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("TERM", "kitty")
 -- Hardware cursors stay enabled; scripts/reassert-cursor.sh handles the DPMS wake cursor bug.
 hl.env("GTK_USE_PORTAL", "1")
