@@ -97,3 +97,11 @@ function nixify --description "Sets NIX_LD variables for the current shell sessi
 
     echo "✅ NIX_LD and NIX_LD_LIBRARY_PATH set for this session."
 end
+
+function nixrbd --description "Rebuild NixOS, staying in the eac specialisation when booted into the EAC kernel"
+    if string match -q '*-cachyos-eac*' (uname -r)
+        sudo nixos-rebuild switch --specialisation eac --flake ~/Nix $argv
+    else
+        sudo nixos-rebuild switch --flake ~/Nix $argv
+    end
+end
