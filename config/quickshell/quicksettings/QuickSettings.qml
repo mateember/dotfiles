@@ -160,18 +160,20 @@ Scope {
                         rowSpacing: Theme.spaceXs
 
                         QuickTile {
-                            icon: Net.wiredConnected ? "lan" : (Net.wifiEnabled ? "wifi" : "wifi_off")
-                            title: Net.wiredConnected ? "Ethernet" : "Wi-Fi"
+                            icon: Net.wiredConnected ? "lan" : (!Net.wifiAvailable ? "lan" : (Net.wifiEnabled ? "wifi" : "wifi_off"))
+                            title: (Net.wiredConnected || !Net.wifiAvailable) ? "Ethernet" : "Wi-Fi"
                             subtitle: (Net.wiredConnected ? "Connected"
+                                    : !Net.wifiAvailable ? "Disconnected"
                                     : !Net.wifiEnabled ? "Off"
                                     : Net.activeWifi ? Net.activeWifi.name : "Not connected")
                                     + (Net.vpnConnected ? " · VPN" : "")
-                            checked: Net.wiredConnected || Net.wifiEnabled
+                            checked: Net.wiredConnected || (Net.wifiAvailable && Net.wifiEnabled)
                             detail: true
-                            onClicked: Net.wiredConnected ? root.openPopup("network", win.screenName) : Net.setWifiEnabled(!Net.wifiEnabled)
+                            onClicked: (Net.wiredConnected || !Net.wifiAvailable) ? root.openPopup("network", win.screenName) : Net.setWifiEnabled(!Net.wifiEnabled)
                             onDetailClicked: root.openPopup("network", win.screenName)
                         }
                         QuickTile {
+                            visible: Bt.available
                             icon: Bt.icon
                             title: "Bluetooth"
                             subtitle: !Bt.enabled ? "Off"
@@ -215,6 +217,7 @@ Scope {
                             onDetailClicked: root.openPopup("caffeine", win.screenName)
                         }
                         QuickTile {
+                            visible: Brightness.kbdAvailable
                             icon: "keyboard"
                             title: "Keyboard light"
                             subtitle: Brightness.kbdLevel === 0 ? "Off"
@@ -234,6 +237,7 @@ Scope {
                             onDetailClicked: root.openPopup("layout", win.screenName)
                         }
                         QuickTile {
+                            visible: PowerProfile.available
                             icon: PowerProfile.icon
                             title: "Power mode"
                             readonly property string modeTag: PowerProfile.mode === "low-power" ? "Saver"

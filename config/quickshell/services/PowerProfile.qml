@@ -14,6 +14,9 @@ Singleton {
     property string mode: "balanced"
     property bool manual: false
     property bool ready: false
+    property bool _hasPlatformProfile: false
+    property bool _hasTlp: false
+    readonly property bool available: _hasPlatformProfile && _hasTlp
     readonly property string script: (Quickshell.env("HOME") ?? "") + "/.scripts/tlpmodes.sh"
 
     readonly property string label: {
@@ -44,16 +47,25 @@ Singleton {
     }
 
     function setMode(m: string) {
+        if (!root.available) return;
         const arg = m === "low-power" ? "low" : m === "performance" ? "power" : "balanced";
         _runScript([arg]);
     }
 
     function setAuto() {
+        if (!root.available) return;
         _runScript(["auto"]);
     }
 
     function cycle() {
+        if (!root.available) return;
         _runScript([]);
+    }
+
+    Process {
+        running: true
+        command: ["sh", "-c", "command -v hcs-tlp-mode >/dev/null 2>&1 || command -v tlp >/dev/null 2>&1"]
+        onExited: code => root._hasTlp = (code === 0)
     }
 
     FileView {
@@ -64,10 +76,18 @@ Singleton {
         onFileChanged: root.refresh()
         onLoaded: {
             const v = text().trim();
-            if (v) root.mode = v;
+            if (v) {
+                root.mode = v;
+                root._hasPlatformProfile = true;
+            } else {
+                root._hasPlatformProfile = false;
+            }
             root.ready = true;
         }
-        onLoadFailed: root.ready = true
+        onLoadFailed: {
+            root._hasPlatformProfile = false;
+            root.ready = true;
+        }
     }
 
     FileView {
@@ -126,7 +146,7 @@ Singleton {
     // Low-frequency fallback reload (in-process FileView read, zero subprocesses)
     Timer {
         interval: 30000
-        running: true
+        running: root.available
         repeat: true
         onTriggered: root.refresh()
     }

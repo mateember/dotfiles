@@ -94,8 +94,10 @@ Singleton {
 
     // Animated wallpapers and atmospheric shader overlays run on AC (except Power Saver),
     // or on battery when explicitly overridden via Performance mode.
-    readonly property bool animatedAllowed: (!Battery.onBattery && PowerProfile.mode !== "low-power")
-                                         || PowerProfile.mode === "performance"
+    // On desktops without battery or TLP power profiles, they are always allowed.
+    readonly property bool animatedAllowed: (!Battery.available && !PowerProfile.available)
+                                         || (!Battery.onBattery && (!PowerProfile.available || PowerProfile.mode !== "low-power"))
+                                         || (PowerProfile.available && PowerProfile.mode === "performance")
     readonly property bool overlayAllowed: animatedAllowed
 
     // Signals sent to Wallpaper.qml instances

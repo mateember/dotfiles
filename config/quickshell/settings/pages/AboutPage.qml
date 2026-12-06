@@ -63,7 +63,7 @@ ColumnLayout {
 
                 Icon {
                     anchors.centerIn: parent
-                    icon: "computer"
+                    icon: Battery.available ? "laptop" : "computer"
                     size: 30
                     color: Theme.accent
                 }

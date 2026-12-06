@@ -42,9 +42,39 @@ Singleton {
 
     property var items: defaultItems.map(i => Object.assign({}, i))
 
+    function isHardwareAvailable(id: string): bool {
+        if (id === "battery") return Battery.available;
+        if (id === "bluetooth") return Bt.available;
+        return true;
+    }
+
+    readonly property var visibleItems: {
+        const hasBrightness = Brightness.available || Brightness.kbdAvailable || Brightness.externals.length > 0;
+        const hasWifi = Net.wifiAvailable;
+        return items.filter(i => isHardwareAvailable(i.id)).map(i => {
+            if (i.id === "display" && !hasBrightness) {
+                return Object.assign({}, i, {
+                    name: "Display & Capture",
+                    subtitle: "Connected monitors, screenshots and recording"
+                });
+            }
+            if (i.id === "network" && !hasWifi) {
+                return Object.assign({}, i, {
+                    icon: "lan",
+                    subtitle: "Ethernet and VPN connections"
+                });
+            }
+            return i;
+        });
+    }
+
     readonly property var leftIds: items.filter(i => i.section === "left").map(i => i.id)
     readonly property var centerIds: items.filter(i => i.section === "center").map(i => i.id)
     readonly property var rightIds: items.filter(i => i.section === "right").map(i => i.id)
+
+    readonly property var visibleLeftIds: visibleItems.filter(i => i.section === "left").map(i => i.id)
+    readonly property var visibleCenterIds: visibleItems.filter(i => i.section === "center").map(i => i.id)
+    readonly property var visibleRightIds: visibleItems.filter(i => i.section === "right").map(i => i.id)
 
     readonly property var enabledMap: {
         const m = {};
@@ -79,7 +109,7 @@ Singleton {
         const sec = list[idx].section;
         const secIndices = [];
         for (let k = 0; k < list.length; k++)
-            if (list[k].section === sec) secIndices.push(k);
+            if (list[k].section === sec && isHardwareAvailable(list[k].id)) secIndices.push(k);
         const posInSec = secIndices.indexOf(idx);
         const targetPos = posInSec + delta;
         if (targetPos < 0 || targetPos >= secIndices.length) return;

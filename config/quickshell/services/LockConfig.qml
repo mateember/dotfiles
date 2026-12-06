@@ -201,7 +201,10 @@ Singleton {
 
     Component.onCompleted: {
         Qt.callLater(() => {
-            if (!root.passiveMode && !mkdirProc.running) mkdirProc.running = true;
+            if (!root.passiveMode) {
+                if (!mkdirProc.running) mkdirProc.running = true;
+                root.refreshProbes();
+            }
         });
     }
 

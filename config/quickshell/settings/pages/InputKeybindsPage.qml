@@ -21,6 +21,7 @@ ColumnLayout {
     readonly property var filteredBinds: {
         const q = root.bindQuery.trim().toLowerCase();
         return HyprSettings.keybinds.filter(b => {
+            if (!Brightness.available && (b.key || "").toLowerCase().startsWith("xf86monbrightness")) return false;
             if (root.bindCategory !== "All" && b.category !== root.bindCategory) return false;
             if (!q) return true;
             return b.combo.toLowerCase().includes(q)
@@ -39,7 +40,9 @@ ColumnLayout {
     SettingsPageHeader {
         icon: "keyboard"
         title: "Input & Keybindings"
-        subtitle: "Touchpad, mouse, multi-layout keyboard switching, and searchable shortcut reference"
+        subtitle: HyprSettings.hasTouchpad
+            ? "Touchpad, mouse, multi-layout keyboard switching, and searchable shortcut reference"
+            : "Mouse, multi-layout keyboard switching, and searchable shortcut reference"
 
         SettingsActionButton {
             icon: "restart_alt"
@@ -121,9 +124,10 @@ ColumnLayout {
 
     // ---- Touchpad & Mouse ----
     SettingsSection {
-        title: "Touchpad & Mouse"
+        title: HyprSettings.hasTouchpad ? "Touchpad & Mouse" : "Mouse"
 
         SettingsRow {
+            visible: HyprSettings.hasTouchpad
             icon: "touch_app"
             title: "Touchpad Natural Scrolling"
             subtitle: "Content follows finger movement direction"
@@ -134,6 +138,7 @@ ColumnLayout {
         }
 
         SettingsRow {
+            visible: HyprSettings.hasTouchpad
             icon: "ads_click"
             title: "Touchpad Tap-to-Click"
             subtitle: "Tap the touchpad lightly to click"
@@ -144,6 +149,7 @@ ColumnLayout {
         }
 
         SettingsSliderRow {
+            visible: HyprSettings.hasTouchpad
             icon: "swipe"
             title: "Touchpad Sensitivity"
             subtitle: HyprSettings.touchpadName

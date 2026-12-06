@@ -12,6 +12,7 @@ Singleton {
     readonly property var devices: Networking.devices.values
     readonly property var wifiDevice: devices.find(d => d.type === DeviceType.Wifi) ?? null
     readonly property var wiredDevice: devices.find(d => d.type === DeviceType.Wired) ?? null
+    readonly property bool wifiAvailable: wifiDevice !== null
     readonly property bool wifiEnabled: Networking.wifiEnabled
     readonly property bool wiredConnected: wiredDevice?.connected ?? false
     readonly property var wifiNetworks: wifiDevice ? wifiDevice.networks.values.slice().sort((a, b) =>
@@ -35,6 +36,7 @@ Singleton {
 
     readonly property string icon: {
         if (wiredConnected) return "lan";
+        if (!wifiAvailable) return "lan";
         if (!wifiEnabled) return "wifi_off";
         if (!activeWifi) return "signal_wifi_0_bar";
         return strengthIcon(strength);

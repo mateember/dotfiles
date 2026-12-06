@@ -19,11 +19,16 @@ ColumnLayout {
     }
 
     SettingsPageHeader {
-        icon: "battery_full"
-        title: "Power & Battery"
-        subtitle: "Battery health, TLP performance profiles, conservation mode, and keep-awake timers"
+        icon: Battery.available ? "battery_full" : "bolt"
+        title: Battery.available ? "Power & Battery" : "Power"
+        subtitle: Battery.available
+            ? "Battery health, TLP performance profiles, conservation mode, and keep-awake timers"
+            : (PowerProfile.available
+                ? "TLP performance profiles and keep-awake timers"
+                : "Keep-awake timers and idle controls")
 
         SettingsActionButton {
+            visible: Battery.available || PowerProfile.available || SystemManager.conservationAvailable
             icon: "refresh"
             text: "Refresh"
             onClicked: {
@@ -149,6 +154,7 @@ ColumnLayout {
 
     // ---- TLP Power Profile ----
     SettingsSection {
+        visible: PowerProfile.available
         title: "Power Mode (TLP)"
         description: PowerProfile.manual
             ? "Manual override active — click Auto to return to automatic AC/Battery switching"
@@ -233,9 +239,11 @@ ColumnLayout {
 
     // ---- Quick Battery Savers ----
     SettingsSection {
+        visible: Battery.available || Brightness.internalPanelAvailable
         title: "Display Power Savers"
 
         SettingsRow {
+            visible: Brightness.internalPanelAvailable
             icon: "speed"
             title: "Panel Refresh Rate"
             subtitle: "60 Hz reduces laptop power draw significantly"
@@ -249,6 +257,7 @@ ColumnLayout {
         }
 
         SettingsRow {
+            visible: Battery.available
             icon: "blur_on"
             title: "Window Blur"
             subtitle: "Disabling compositor blur saves GPU power on battery"

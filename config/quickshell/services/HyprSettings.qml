@@ -51,7 +51,8 @@ Singleton {
     property real mouseSensitivity: -0.35
     property string mouseAccelProfile: "flat"    // "flat" | "adaptive"
     property bool mouseNaturalScroll: false
-    property string touchpadName: "ftcs0038:00-2808:0105-touchpad"
+    property bool hasTouchpad: false
+    property string touchpadName: ""
     property real touchpadSensitivity: 0.03
     property bool touchpadNaturalScroll: true
     property bool touchpadTapToClick: true
@@ -743,8 +744,12 @@ Singleton {
                         }
                     }
                     if (d && Array.isArray(d.mice)) {
-                        const tp = d.mice.find(m => (m.name || "").toLowerCase().includes("touchpad"));
-                        if (tp && tp.name) root.touchpadName = tp.name;
+                        const tp = d.mice.find(m => {
+                            const n = (m.name || "").toLowerCase();
+                            return n.includes("touchpad") || n.includes("trackpad");
+                        });
+                        root.hasTouchpad = Boolean(tp && tp.name);
+                        root.touchpadName = (tp && tp.name) ? tp.name : "";
                     }
                 } catch (e) {}
             }

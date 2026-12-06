@@ -33,10 +33,10 @@ Scope {
     Connections {
         target: Brightness
         function onChanged() {
-            if (!root.popupOpen("display") && !QuickSettingsState.open) Osd.show("brightness_6", "Brightness", Brightness.value, 1);
+            if (Brightness.available && !root.popupOpen("display") && !QuickSettingsState.open) Osd.show("brightness_6", "Brightness", Brightness.value, 1);
         }
         function onKbdChanged() {
-            if (!root.popupOpen("display") && !QuickSettingsState.open)
+            if (Brightness.kbdAvailable && !root.popupOpen("display") && !QuickSettingsState.open)
                 Osd.show("keyboard", Brightness.kbdLevel > 0 ? "Keyboard backlight" : "Keyboard backlight off",
                          (Brightness.kbdLevel > 0 && Brightness.kbdMax > 0) ? Brightness.kbdLevel / Brightness.kbdMax : -1, 1);
         }
@@ -58,7 +58,9 @@ Scope {
     }
     Connections {
         target: Net
-        function onWifiEnabledChanged() { Osd.show(Net.wifiEnabled ? "wifi" : "wifi_off", Net.wifiEnabled ? "Wi-Fi on" : "Wi-Fi off", -1, 1); }
+        function onWifiEnabledChanged() {
+            if (Net.wifiAvailable) Osd.show(Net.wifiEnabled ? "wifi" : "wifi_off", Net.wifiEnabled ? "Wi-Fi on" : "Wi-Fi off", -1, 1);
+        }
         function onVpnConnectedChanged() {
             if (!root.popupOpen("network"))
                 Osd.show(Net.vpnConnected ? "vpn_lock" : "vpn_key_off",

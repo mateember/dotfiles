@@ -122,7 +122,9 @@ ColumnLayout {
     SettingsPageHeader {
         icon: "desktop_windows"
         title: "Displays & Night Light"
-        subtitle: "Arrange monitors, adjust resolution, refresh rate, scale, brightness, and screen warmth"
+        subtitle: (Brightness.available || Brightness.externals.length > 0 || Brightness.kbdAvailable)
+            ? "Arrange monitors, adjust resolution, refresh rate, scale, brightness, and screen warmth"
+            : "Arrange monitors, adjust resolution, refresh rate, scale, and screen warmth"
 
         SettingsActionButton {
             icon: "refresh"
@@ -462,7 +464,8 @@ ColumnLayout {
 
     // ---- Brightness, Keyboard Backlight & Quick Refresh ----
     SettingsSection {
-        title: "Brightness & Backlight"
+        visible: Brightness.available || Brightness.externals.length > 0 || Brightness.kbdAvailable || Brightness.internalPanelAvailable
+        title: (Brightness.kbdAvailable || Brightness.available) ? "Brightness & Backlight" : "Brightness"
 
         SettingsSliderRow {
             visible: Brightness.available
@@ -510,6 +513,7 @@ ColumnLayout {
         }
 
         SettingsRow {
+            visible: Brightness.internalPanelAvailable
             icon: "speed"
             title: "Laptop Quick Refresh Rate (eDP-1)"
             subtitle: "Instantly switch built-in panel between 60 Hz (battery) and 120 Hz (smooth)"

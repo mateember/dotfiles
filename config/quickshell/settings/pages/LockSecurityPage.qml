@@ -17,7 +17,9 @@ ColumnLayout {
     SettingsPageHeader {
         icon: "lock"
         title: "Lock Screen & Security"
-        subtitle: "Howdy IR facial recognition, lock appearance, badges, and hypridle timeouts"
+        subtitle: LockConfig.howdyInstalled
+            ? "Howdy IR facial recognition, lock appearance, badges, and hypridle timeouts"
+            : "Lock appearance, badges, and hypridle timeouts"
 
         SettingsActionButton {
             variant: "accent"
@@ -34,6 +36,7 @@ ColumnLayout {
 
     // ---- Biometric / Howdy ----
     SettingsSection {
+        visible: LockConfig.howdyInstalled
         title: "Biometric Unlock (Howdy IR)"
         description: "Parallel PAM conversation (qs-lock-face) alongside instant password unlock (qs-lock)"
 

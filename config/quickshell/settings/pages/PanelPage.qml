@@ -13,14 +13,14 @@ ColumnLayout {
     property string filterSection: "all"
 
     readonly property var filteredItems: {
-        if (filterSection === "all") return BarConfig.items;
-        return BarConfig.items.filter(i => i.section === filterSection);
+        if (filterSection === "all") return BarConfig.visibleItems;
+        return BarConfig.visibleItems.filter(i => i.section === filterSection);
     }
 
     function sectionList(sec: string): var {
-        return sec === "left" ? BarConfig.leftIds
-             : sec === "center" ? BarConfig.centerIds
-             : BarConfig.rightIds;
+        return sec === "left" ? BarConfig.visibleLeftIds
+             : sec === "center" ? BarConfig.visibleCenterIds
+             : BarConfig.visibleRightIds;
     }
 
     function canMoveUp(item): bool {
@@ -36,7 +36,7 @@ ColumnLayout {
     SettingsPageHeader {
         icon: "view_agenda"
         title: "Top Bar"
-        subtitle: "Enable, reorder, and place the 22 modular widgets across Left, Center, and Right"
+        subtitle: "Enable, reorder, and place the " + BarConfig.visibleItems.length + " modular widgets across Left, Center, and Right"
 
         SettingsActionButton {
             icon: "opacity"
@@ -58,10 +58,10 @@ ColumnLayout {
     SettingsPillGroup {
         selectedId: root.filterSection
         model: [
-            { id: "all",    label: "All (" + BarConfig.items.length + ")" },
-            { id: "left",   label: "Left (" + BarConfig.leftIds.length + ")" },
-            { id: "center", label: "Center (" + BarConfig.centerIds.length + ")" },
-            { id: "right",  label: "Right (" + BarConfig.rightIds.length + ")" }
+            { id: "all",    label: "All (" + BarConfig.visibleItems.length + ")" },
+            { id: "left",   label: "Left (" + BarConfig.visibleLeftIds.length + ")" },
+            { id: "center", label: "Center (" + BarConfig.visibleCenterIds.length + ")" },
+            { id: "right",  label: "Right (" + BarConfig.visibleRightIds.length + ")" }
         ]
         onPicked: id => root.filterSection = id
     }

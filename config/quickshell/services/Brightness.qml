@@ -20,6 +20,8 @@ Singleton {
 
     // Internal panel (eDP-1) refresh rate: 60 or 120 Hz.
     property int refreshRate: 120
+    readonly property bool internalPanelAvailable: typeof Hypr.monitorRefreshRates["eDP-1"] === "number"
+                                                && Hypr.monitorRefreshRates["eDP-1"] > 0
 
     signal changed()   // emitted on any backlight change (for the OSD)
 
@@ -33,6 +35,7 @@ Singleton {
     signal kbdChanged()
 
     function setKbd(level: int) {
+        if (!root.kbdAvailable) return;
         const l = Math.max(0, Math.min(root.kbdMax, level));
         Quickshell.execDetached(["brightnessctl", "-q", "-d", root.kbdDevice, "set", String(l)]);
         if (l > 0) kbdState.lastOn = l;
@@ -41,9 +44,9 @@ Singleton {
         root.kbdChanged();
     }
     // Off → low → … → max → off (what the Fn key does on most laptops).
-    function cycleKbd() { setKbd(root.kbdLevel >= root.kbdMax ? 0 : root.kbdLevel + 1); }
+    function cycleKbd() { if (root.kbdAvailable) setKbd(root.kbdLevel >= root.kbdMax ? 0 : root.kbdLevel + 1); }
     // Off ↔ the last level that was on.
-    function toggleKbd() { setKbd(root.kbdLevel > 0 ? 0 : Math.min(root.kbdMax, kbdState.lastOn)); }
+    function toggleKbd() { if (root.kbdAvailable) setKbd(root.kbdLevel > 0 ? 0 : Math.min(root.kbdMax, kbdState.lastOn)); }
 
     QtObject {
         id: kbdState
@@ -63,6 +66,7 @@ Singleton {
     }
 
     function set(fraction: real) {
+        if (!root.available) return;
         const pct = Math.round(Math.max(0.01, Math.min(1, fraction)) * 100);
         Quickshell.execDetached(["brightnessctl", "-q", "set", pct + "%"]);
     }
@@ -86,6 +90,7 @@ Singleton {
     }
 
     function setRefreshRate(hz: int) {
+        if (!root.internalPanelAvailable) return;
         const target = hz === 60 ? 60 : 120;
         root.refreshRate = target;
         if (Hypr.lua) {
@@ -97,6 +102,7 @@ Singleton {
     }
 
     function toggleRefreshRate() {
+        if (!root.internalPanelAvailable) return;
         setRefreshRate(root.refreshRate >= 90 ? 60 : 120);
     }
 

@@ -197,7 +197,7 @@ ColumnLayout {
         }
 
         SettingsRow {
-            visible: SoundCues.enabled
+            visible: SoundCues.enabled && Battery.available
             icon: "power"
             title: "Power Adapter Plug / Unplug"
             subtitle: "Confirm charger connection changes"

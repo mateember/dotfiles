@@ -674,8 +674,9 @@ ColumnLayout {
             }
 
             StyledText {
+                visible: Battery.available || PowerProfile.available
                 Layout.fillWidth: true
-                text: "Animated mode turns off outside Performance power mode and restores automatically when switching back."
+                text: "Animated mode pauses on battery (unless in Performance mode) or in Power Saver, and restores automatically."
                 font.pixelSize: 11
                 color: Theme.textDim
                 wrapMode: Text.WordWrap

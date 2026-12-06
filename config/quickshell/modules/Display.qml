@@ -11,8 +11,10 @@ BarButton {
     id: root
 
     active: pop.open
-    tooltip: Brightness.available ? (`Display · ${Math.round(Brightness.value * 100)}% · ${Brightness.refreshRate} Hz`) : "Display & Capture"
-    tooltipSubtext: "Scroll to adjust brightness"
+    tooltip: Brightness.available
+        ? (`Display · ${Math.round(Brightness.value * 100)}%` + (Brightness.internalPanelAvailable ? ` · ${Brightness.refreshRate} Hz` : ""))
+        : "Display & Capture"
+    tooltipSubtext: Brightness.available ? "Scroll to adjust brightness" : "Monitors, screenshots & recording"
     onClicked: pop.toggle()
     onScrolled: delta => { if (Brightness.available) Brightness.set(Brightness.value + (delta > 0 ? 0.05 : -0.05)); }
 
@@ -111,6 +113,7 @@ BarButton {
 
         // Refresh rate toggle (60 Hz / 120 Hz for eDP-1)
         RowLayout {
+            visible: Brightness.internalPanelAvailable
             Layout.fillWidth: true
             spacing: Theme.spaceXs
             Icon {
@@ -172,7 +175,7 @@ BarButton {
             }
         }
 
-        Separator {}
+        Separator { visible: Brightness.available || Brightness.kbdAvailable || Brightness.internalPanelAvailable || Brightness.externals.length > 0 }
 
         StyledText { text: "Monitors"; color: Theme.textDim; font.pixelSize: Theme.fontSizeSmall }
         Repeater {

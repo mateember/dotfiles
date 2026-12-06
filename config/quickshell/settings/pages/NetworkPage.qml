@@ -36,9 +36,11 @@ ColumnLayout {
     }
 
     SettingsPageHeader {
-        icon: "wifi"
+        icon: Net.wifiAvailable ? "wifi" : "lan"
         title: "Network & VPN"
-        subtitle: "Manage Wi-Fi networks, Ethernet, VPN profiles, and Tailscale exit nodes"
+        subtitle: Net.wifiAvailable
+            ? "Manage Wi-Fi networks, Ethernet, VPN profiles, and Tailscale exit nodes"
+            : "Manage Ethernet, VPN profiles, and Tailscale exit nodes"
 
         SettingsActionButton {
             icon: "refresh"
@@ -72,6 +74,7 @@ ColumnLayout {
         }
 
         SettingsRow {
+            visible: Net.wifiAvailable
             icon: Net.wifiEnabled ? "wifi" : "wifi_off"
             iconFilled: Net.wifiEnabled
             highlighted: Net.activeWifi !== null
@@ -127,7 +130,7 @@ ColumnLayout {
 
     // ---- Wi-Fi Networks ----
     SettingsSection {
-        visible: Net.wifiEnabled
+        visible: Net.wifiAvailable && Net.wifiEnabled
         title: "Available Wi-Fi Networks"
         description: "Tap a network to connect or disconnect"
 

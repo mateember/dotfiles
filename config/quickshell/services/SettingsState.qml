@@ -36,9 +36,11 @@ Singleton {
             id: "network",
             category: "connectivity",
             title: "Network & VPN",
-            subtitle: "Wi-Fi, Ethernet, VPN profiles & Tailscale",
-            icon: "wifi",
-            keywords: ["wifi", "wi-fi", "wlan", "ethernet", "lan", "vpn", "wireguard", "tailscale", "exit node", "ip", "dns", "mac", "hidden network", "saved networks", "internet"]
+            subtitle: Net.wifiAvailable ? "Wi-Fi, Ethernet, VPN profiles & Tailscale" : "Ethernet, VPN profiles & Tailscale",
+            icon: Net.wifiAvailable ? "wifi" : "lan",
+            keywords: Net.wifiAvailable
+                ? ["wifi", "wi-fi", "wlan", "ethernet", "lan", "vpn", "wireguard", "tailscale", "exit node", "ip", "dns", "mac", "hidden network", "saved networks", "internet"]
+                : ["ethernet", "lan", "vpn", "wireguard", "tailscale", "exit node", "ip", "dns", "mac", "internet"]
         },
         {
             id: "bluetooth",
@@ -88,9 +90,14 @@ Singleton {
             id: "displays",
             category: "hardware",
             title: "Displays & Night Light",
-            subtitle: "Monitor layout, Hz, scale, brightness & warmth",
+            subtitle: (Brightness.available || Brightness.externals.length > 0 || Brightness.kbdAvailable)
+                ? "Monitor layout, Hz, scale, brightness & warmth"
+                : "Monitor layout, Hz, scale & night light",
             icon: "desktop_windows",
-            keywords: ["display", "monitor", "screen", "arrangement", "resolution", "refresh rate", "hz", "120", "60", "scale", "vrr", "brightness", "ddc", "keyboard backlight", "night light", "hyprsunset", "warmth", "schedule", "sunshine", "virtual", "headless", "mirror", "extend"]
+            keywords: ["display", "monitor", "screen", "arrangement", "resolution", "refresh rate", "hz", "scale", "vrr", "night light", "hyprsunset", "warmth", "schedule", "sunshine", "virtual", "headless", "mirror", "extend"]
+                .concat(Brightness.available || Brightness.externals.length > 0 ? ["brightness", "ddc"] : [])
+                .concat(Brightness.kbdAvailable ? ["keyboard backlight"] : [])
+                .concat(Brightness.internalPanelAvailable ? ["120", "60"] : [])
         },
         {
             id: "sound",
@@ -103,10 +110,15 @@ Singleton {
         {
             id: "power",
             category: "hardware",
-            title: "Power & Battery",
-            subtitle: "TLP profile, conservation mode & caffeine",
-            icon: "battery_full",
-            keywords: ["battery", "power", "tlp", "saver", "balanced", "performance", "conservation", "ideapad", "charge limit", "caffeine", "awake", "sleep", "idle"]
+            title: Battery.available ? "Power & Battery" : "Power",
+            subtitle: Battery.available
+                ? "TLP profile, conservation mode & caffeine"
+                : (PowerProfile.available ? "TLP power profile & caffeine" : "Keep-awake timers & idle"),
+            icon: Battery.available ? "battery_full" : "bolt",
+            keywords: ["power", "caffeine", "awake", "sleep", "idle"]
+                .concat(Battery.available ? ["battery", "charge limit"] : [])
+                .concat(SystemManager.conservationAvailable ? ["conservation", "ideapad"] : [])
+                .concat(PowerProfile.available ? ["tlp", "saver", "balanced", "performance"] : [])
         },
 
         // Desktop & Apps
@@ -122,9 +134,12 @@ Singleton {
             id: "input",
             category: "desktop",
             title: "Input & Keybindings",
-            subtitle: "Touchpad, mouse, keyboard layouts & shortcuts",
+            subtitle: HyprSettings.hasTouchpad
+                ? "Touchpad, mouse, keyboard layouts & shortcuts"
+                : "Mouse, keyboard layouts & shortcuts",
             icon: "keyboard",
-            keywords: ["input", "mouse", "touchpad", "sensitivity", "natural scroll", "accel", "flat", "keyboard", "layout", "hu", "us", "en", "caps lock", "keybinds", "shortcuts", "cheatsheet"]
+            keywords: ["input", "mouse", "sensitivity", "natural scroll", "accel", "flat", "keyboard", "layout", "hu", "us", "en", "caps lock", "keybinds", "shortcuts", "cheatsheet"]
+                .concat(HyprSettings.hasTouchpad ? ["touchpad", "tap to click"] : [])
         },
         {
             id: "notifications",
@@ -156,9 +171,12 @@ Singleton {
             id: "lock",
             category: "system",
             title: "Lock Screen & Security",
-            subtitle: "Howdy face unlock, lock widgets & idle timers",
+            subtitle: LockConfig.howdyInstalled
+                ? "Howdy face unlock, lock widgets & idle timers"
+                : "Lock widgets, avatar & idle timers",
             icon: "lock",
-            keywords: ["lock", "security", "howdy", "face", "pam", "avatar", "greeting", "hypridle", "suspend", "dpms", "caps"]
+            keywords: ["lock", "security", "avatar", "greeting", "hypridle", "suspend", "dpms", "caps"]
+                .concat(LockConfig.howdyInstalled ? ["howdy", "face", "pam"] : [])
         },
         {
             id: "about",

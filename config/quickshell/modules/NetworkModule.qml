@@ -14,10 +14,13 @@ BarButton {
 
     active: pop.open
     tooltip: Net.wiredConnected ? "Ethernet · Connected"
+           : !Net.wifiAvailable ? "Ethernet · Disconnected"
            : !Net.wifiEnabled ? "Wi-Fi · Off"
            : Net.activeWifi ? (`Wi-Fi · ${Net.activeWifi.name} (${Math.round(Net.activeWifi.signalStrength * 100)}%)`)
            : "Network · Disconnected"
-    tooltipSubtext: Net.vpnConnected ? (`VPN active: ${Net.activeVpn?.name ?? ""}`) : "Click for Wi-Fi, VPN & Tailscale"
+    tooltipSubtext: Net.vpnConnected
+        ? (`VPN active: ${Net.activeVpn?.name ?? ""}`)
+        : (Net.wifiAvailable ? "Click for Wi-Fi, VPN & Tailscale" : "Click for Ethernet, VPN & Tailscale")
     onClicked: pop.toggle()
 
     Row {
@@ -234,10 +237,11 @@ BarButton {
                     font.pixelSize: Theme.fontSizeSmall
                 }
 
-                Separator {}
+                Separator { visible: Net.wifiAvailable }
 
                 // ---- Wi-Fi ----
                 RowLayout {
+                    visible: Net.wifiAvailable
                     Layout.fillWidth: true
                     spacing: Theme.spaceXs
 
@@ -255,20 +259,20 @@ BarButton {
                 }
 
                 StyledText {
-                    visible: !Net.wifiEnabled
+                    visible: Net.wifiAvailable && !Net.wifiEnabled
                     text: Networking.wifiHardwareEnabled ? "Wi-Fi is off" : "Wi-Fi is blocked by a hardware switch"
                     color: Theme.textDim
                 }
 
                 ListView {
                     id: list
-                    visible: Net.wifiEnabled
+                    visible: Net.wifiAvailable && Net.wifiEnabled
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.min(contentHeight, 280)
                     clip: true
                     spacing: 2
                     boundsBehavior: Flickable.StopAtBounds
-                    model: Net.wifiEnabled ? Net.wifiNetworks : []
+                    model: (Net.wifiAvailable && Net.wifiEnabled) ? Net.wifiNetworks : []
 
                     delegate: ColumnLayout {
                         id: entry
@@ -337,7 +341,7 @@ BarButton {
                 }
 
                 StyledText {
-                    visible: netContent.error !== ""
+                    visible: Net.wifiAvailable && netContent.error !== ""
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
                     text: netContent.error
@@ -346,7 +350,7 @@ BarButton {
                 }
 
                 StyledText {
-                    visible: Net.wifiEnabled
+                    visible: Net.wifiAvailable && Net.wifiEnabled
                     Layout.fillWidth: true
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.textDim
@@ -357,7 +361,7 @@ BarButton {
                 ListItem {
                     icon: "settings_ethernet"
                     text: "Network settings"
-                    subtext: "Wired, VPN, Tailscale and saved networks"
+                    subtext: Net.wifiAvailable ? "Wired, VPN, Tailscale and saved networks" : "Wired, VPN and Tailscale"
                     onClicked: { Popups.close(); SettingsState.openPage("network", ""); }
                 }
             }

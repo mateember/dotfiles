@@ -11,8 +11,10 @@ BarButton {
     visible: Battery.available
     active: pop.open
     tooltip: `Battery ${Math.round(Battery.percent * 100)}% · ${Battery.status}`
-    tooltipSubtext: `Power mode: ${PowerProfile.label}`
-        + (SystemManager.conservationAvailable && SystemManager.conservationEnabled ? " · 80% limit" : "")
+    tooltipSubtext: (PowerProfile.available ? `Power mode: ${PowerProfile.label}` : "")
+        + (SystemManager.conservationAvailable && SystemManager.conservationEnabled
+            ? (PowerProfile.available ? " · 80% limit" : "Conservation mode: 80% limit")
+            : "")
     onClicked: pop.toggle()
 
     Icon {
@@ -111,9 +113,10 @@ BarButton {
             wrapMode: Text.WordWrap
         }
 
-        Separator {}
+        Separator { visible: PowerProfile.available }
 
         RowLayout {
+            visible: PowerProfile.available
             Layout.fillWidth: true
             spacing: Theme.spaceXxs
 
@@ -169,11 +172,11 @@ BarButton {
         }
 
         Repeater {
-            model: [
+            model: PowerProfile.available ? [
                 { mode: "low-power", label: "Power Saver", sub: "Battery mode · low power", icon: "energy_savings_leaf" },
                 { mode: "balanced", label: "Balanced", sub: "Standard performance and battery", icon: "speed" },
                 { mode: "performance", label: "Performance", sub: "Maximum speed · higher power limit", icon: "bolt" }
-            ]
+            ] : []
             delegate: ListItem {
                 required property var modelData
                 icon: modelData.icon
@@ -193,6 +196,7 @@ BarButton {
 
         // Refresh rate toggle (60 Hz / 120 Hz, synced with Display menu)
         RowLayout {
+            visible: Brightness.internalPanelAvailable
             Layout.fillWidth: true
             spacing: Theme.spaceXs
             Icon {
