@@ -16,3 +16,7 @@ set -gx PATH $PATH /home/mate/.lmstudio/bin
  if test "$TERM_PROGRAM" = "kiro-cli"
         . (kiro --locate-shell-integration-path fish)
  end
+
+
+# Added by Antigravity CLI installer
+set -gx PATH "/home/mate/.local/bin" $PATH
