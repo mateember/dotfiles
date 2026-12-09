@@ -52,6 +52,8 @@ hl.config({
         vrr = 2,
         focus_on_activate = true,          -- Focus app window on notification / XDG activation
         allow_session_lock_restore = true, -- Recover Quickshell WlSessionLock after restart
+        key_press_enables_dpms = true,     -- Always wake monitors on key press, even if hypridle misses on-resume
+        mouse_move_enables_dpms = true,    -- Always wake monitors on pointer movement
     },
 
     xwayland = {
