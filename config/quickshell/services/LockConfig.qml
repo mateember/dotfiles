@@ -221,7 +221,7 @@ Singleton {
 
     FileView {
         id: hypridleFile
-        path: (Quickshell.env("HOME") || "") + "/.config/hypr/hypridle.conf"
+        path: Quickshell.env("HYPRIDLE_CONFIG") || ((Quickshell.env("HOME") || "") + "/.config/hypr/hypridle.conf")
         printErrors: false
         onLoaded: {
             const lines = text().split("\n");
