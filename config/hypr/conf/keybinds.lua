@@ -19,7 +19,7 @@ hl.config({
 })
 
 local mainMod = "SUPER"
-local browser = "brave-origin"
+local browser = "helium"
 local term = "kitty"
 local filemanager = "nautilus --new-window"
 local capture = os.getenv("HOME") .. "/.config/quickshell/scripts/capture.sh"
