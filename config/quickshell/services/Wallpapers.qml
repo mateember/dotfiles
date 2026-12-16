@@ -95,8 +95,7 @@ Singleton {
     // Animated wallpapers and atmospheric shader overlays run on AC (except Power Saver),
     // or on battery when explicitly overridden via Performance mode.
     // On desktops without battery or TLP power profiles, they are always allowed.
-    readonly property bool animatedAllowed: (!Battery.available && !PowerProfile.available)
-                                         || (!Battery.onBattery && (!PowerProfile.available || PowerProfile.mode !== "low-power"))
+    readonly property bool animatedAllowed: (!Battery.onBattery && (!PowerProfile.available || PowerProfile.mode !== "low-power"))
                                          || (PowerProfile.available && PowerProfile.mode === "performance")
     readonly property bool overlayAllowed: animatedAllowed
 
@@ -455,15 +454,11 @@ Singleton {
         if (changed) scheduleSave();
     }
 
-    Connections {
-        target: PowerProfile
-        function onModeChanged() { root.syncPowerMode(); }
-        function onReadyChanged() { root.syncPowerMode(); }
-    }
+    onAnimatedAllowedChanged: root.syncPowerMode()
 
     Connections {
-        target: Battery
-        function onOnBatteryChanged() { root.syncPowerMode(); }
+        target: PowerProfile
+        function onReadyChanged() { root.syncPowerMode(); }
     }
 
     function setMode(m: string): void {

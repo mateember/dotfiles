@@ -13,7 +13,9 @@ Singleton {
 
     property string mode: "balanced"
     property bool manual: false
-    property bool ready: false
+    property bool _profChecked: false
+    property bool _tlpChecked: false
+    readonly property bool ready: _profChecked && _tlpChecked
     property bool _hasPlatformProfile: false
     property bool _hasTlp: false
     readonly property bool available: _hasPlatformProfile && _hasTlp
@@ -65,7 +67,10 @@ Singleton {
     Process {
         running: true
         command: ["sh", "-c", "command -v hcs-tlp-mode >/dev/null 2>&1 || command -v tlp >/dev/null 2>&1"]
-        onExited: code => root._hasTlp = (code === 0)
+        onExited: code => {
+            root._hasTlp = (code === 0);
+            root._tlpChecked = true;
+        }
     }
 
     FileView {
@@ -82,11 +87,11 @@ Singleton {
             } else {
                 root._hasPlatformProfile = false;
             }
-            root.ready = true;
+            root._profChecked = true;
         }
         onLoadFailed: {
             root._hasPlatformProfile = false;
-            root.ready = true;
+            root._profChecked = true;
         }
     }
 
