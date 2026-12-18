@@ -141,8 +141,17 @@ rule({ match = { title = "^(Figures)$" }, float = true, center = true, size = "m
 
 -- Gaming & Idle
 rule({ match = { class = ".*" }, idle_inhibit = "fullscreen" })
+rule({
+    match = { class = [[^([Ff]ortnite[Cc]lient-[Ww]in64-[Ss]hipping\.exe)$]] },
+    fullscreen = true,
+    immediate = true,
+    no_blur = true,
+    no_shadow = true,
+    no_anim = true,
+    rounding = 0,
+})
 rule({ match = { title = "^(Fallout4)$" }, fullscreen = true })
-rule({ match = { class = "^(steam_app_[0-9]+)$" }, fullscreen = true })
+rule({ match = { class = "^(steam_app_[0-9]+)$" }, fullscreen = true, immediate = true })
 rule({ match = { class = "^(com.moonlight_stream.Moonlight)$" }, fullscreen = true })
 rule({ match = { title = "^(Ultimate Chicken Horse)$" }, fullscreen = true })
 

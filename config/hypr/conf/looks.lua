@@ -56,6 +56,10 @@ hl.config({
         mouse_move_enables_dpms = true,    -- Always wake monitors on pointer movement
     },
 
+    render = {
+        direct_scanout = 2,                -- Auto direct scanout for fullscreen games (bypasses compositor copy)
+    },
+
     xwayland = {
         force_zero_scaling = true,
     },
