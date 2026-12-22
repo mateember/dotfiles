@@ -63,6 +63,7 @@ PanelWindow {
     Component { id: compLayout; TilingLayout {} }
     Component { id: compMedia; MediaModule {} }
     Component { id: compVolume; Volume {} }
+    Component { id: compPods; PodsModule {} }
     Component { id: compBluetooth; BluetoothModule {} }
     Component { id: compNetwork; NetworkModule {} }
     Component { id: compBattery; BatteryModule {} }
@@ -88,6 +89,7 @@ PanelWindow {
             case "layout": return compLayout;
             case "media": return compMedia;
             case "volume": return compVolume;
+            case "pods": return compPods;
             case "bluetooth": return compBluetooth;
             case "network": return compNetwork;
             case "battery": return compBattery;
@@ -100,7 +102,8 @@ PanelWindow {
 
     function moduleAvailable(id: string): bool {
         if (id === "nightlight") return NightLight.available;
-        if (id === "tray") return SystemTray.items.values.length > 0;
+        if (id === "tray") return SystemTray.items.values.some(item => (item?.id ?? "") !== "superwhisper-pods");
+        if (id === "pods") return Pods.connected;
         if (id === "bluetooth") return Bt.available;
         if (id === "battery") return Battery.available;
         return true;

@@ -32,6 +32,7 @@ Singleton {
         { id: "layout",        name: "Tiling Layout",        subtitle: "Scrolling / dwindle layout switch",        icon: "view_column",         section: "right",  enabled: true },
         { id: "media",         name: "Media Player",         subtitle: "Now playing and MPRIS controls",           icon: "play_arrow",          section: "right",  enabled: true },
         { id: "volume",        name: "Volume",               subtitle: "Output, input and app volume mixer",       icon: "volume_up",           section: "right",  enabled: true },
+        { id: "pods",          name: "AirPods",              subtitle: "AirPods battery, noise control and ear detection", icon: "earbuds",     section: "right",  enabled: true },
         { id: "bluetooth",     name: "Bluetooth",            subtitle: "Bluetooth toggle and device list",         icon: "bluetooth",           section: "right",  enabled: true },
         { id: "network",       name: "Network",              subtitle: "Wi-Fi, Ethernet and VPN connections",      icon: "wifi",                section: "right",  enabled: true },
         { id: "battery",       name: "Battery",              subtitle: "Battery status and TLP power mode",        icon: "battery_full",        section: "right",  enabled: true },
@@ -44,7 +45,7 @@ Singleton {
 
     function isHardwareAvailable(id: string): bool {
         if (id === "battery") return Battery.available;
-        if (id === "bluetooth") return Bt.available;
+        if (id === "bluetooth" || id === "pods") return Bt.available;
         return true;
     }
 

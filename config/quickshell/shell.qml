@@ -19,7 +19,7 @@ import qs.settings
 ShellRoot {
     // Singletons are created lazily; touch the ones that own IPC targets or system hooks
     // so they exist from startup (picker, wallpaper, notifications server, weather, nightlight, settings).
-    readonly property var _eager: [ColorPicker, Wallpapers, Notifs, Clipboard, PowerProfile, BarConfig, ThemeConfig, ThemeSync, NightLight, WeatherConfig, Weather, Hypr, HyprSettings, Recorder, Privacy, Storage, SettingsState]
+    readonly property var _eager: [ColorPicker, Wallpapers, Notifs, Clipboard, PowerProfile, BarConfig, ThemeConfig, ThemeSync, NightLight, WeatherConfig, Weather, Hypr, HyprSettings, Recorder, Privacy, Storage, Pods, SettingsState]
 
     // Ensure shared XDG state/cache directories exist once at boot.
     Process {
@@ -61,7 +61,7 @@ ShellRoot {
     // Open bar popups from keybinds/scripts, on the focused monitor:
     //   qs ipc call bar toggle volume
     // Popup names: clipboard weather calendar display layout media volume
-    //              bluetooth network battery notifications power
+    //              pods bluetooth network battery notifications power
     IpcHandler {
         target: "bar"
         function toggle(name: string): void { Popups.toggle(name + "@" + focusedScreenName()); }

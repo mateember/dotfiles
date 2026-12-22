@@ -102,7 +102,7 @@ in {
   - **Privacy Indicator**: `pipewire` (`pw-dump`) for active mic, camera, and screenshare streams.
   - **Removable Drives**: `services.udisks2.enable = true` (`udisksctl`, `lsblk`, `udevadm`, `xdg-open`).
   - **Network & VPN**: `networkmanager` (`nmcli` for Wi-Fi, VPN/WireGuard state & inline password prompts) and `networkmanagerapplet` (`nm-connection-editor` fallback).
-  - **Bluetooth & Power**: `bluez`, `services.upower.enable = true` (`upower -d` for Bluetooth device battery percentages).
+  - **Bluetooth & Power**: `bluez` (with `hardware.bluetooth.settings.General.Experimental = true` and `mpris-proxy.service` for AVRCP stem controls), `services.upower.enable = true` (`upower -d` for Bluetooth device battery percentages), and optional [Superwhisper Pods](https://github.com/superultrainc/pods) (`pods` CLI + `podsd.service`) for the native **AirPods** bar widget (`Pods.qml` watches `$XDG_STATE_HOME/pods/status.json`).
 - **Calendar Events & Weather**:
   - **Calendar**: `hcs-calendar-events` wrapper providing Python + `pygobject3` with `evolution-data-server`, `libical`, `glib`, `gobject-introspection`, `libsoup_3`, and `json-glib` typelibs to run [`calendar-events.py`](file:///home/mate/dotfiles/config/quickshell/scripts/calendar-events.py) against `services.gnome.evolution-data-server.enable = true` (plus `gnome-online-accounts` and `gnome-calendar`).
   - **Weather**: [`hungaromet.py`](file:///home/mate/dotfiles/config/quickshell/scripts/hungaromet.py) uses `python3` stdlib only.

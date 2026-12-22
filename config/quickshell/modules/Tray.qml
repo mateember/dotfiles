@@ -10,11 +10,15 @@ import qs.components
 Row {
     id: root
 
+    // Hide Superwhisper Pods' generic SNI icon here: PodsModule owns it on the bar
+    // (respecting connected-only visibility and the Top Bar settings toggle).
+    readonly property var filteredItems: SystemTray.items.values.filter(item => (item?.id ?? "") !== "superwhisper-pods")
+
     spacing: 0
-    visible: SystemTray.items.values.length > 0
+    visible: filteredItems.length > 0
 
     Repeater {
-        model: SystemTray.items
+        model: root.filteredItems
 
         delegate: BarButton {
             id: btn
