@@ -31,7 +31,7 @@ BarButton {
     Connections {
         target: Pods
         function onConnectedChanged() {
-            if (!Pods.connected && pop.open) pop.close();
+            if (!Pods.connected && pop.open && !Popups.asWindow) pop.close();
         }
     }
 
@@ -189,7 +189,7 @@ BarButton {
                     }
                 }
 
-                // Model name & case lid state subtitle
+                // Model name & connection / case lid subtitle
                 StyledText {
                     visible: text !== ""
                     Layout.fillWidth: true
@@ -200,6 +200,10 @@ BarButton {
                         const parts = [];
                         if (Pods.modelName !== "" && Pods.modelName !== Pods.displayName)
                             parts.push(Pods.modelName);
+                        if (!Pods.daemonReachable)
+                            parts.push("Daemon not running");
+                        else if (!Pods.connected)
+                            parts.push("Not connected");
                         if (Pods.lidText !== "")
                             parts.push(Pods.lidText);
                         return parts.join(" · ");
@@ -215,16 +219,28 @@ BarButton {
                     text: Pods.actionError
                 }
 
+                // Empty state when daemon is down or no AirPods are connected / nearby
+                StyledText {
+                    visible: !Pods.connected && !Pods.hasAnyBattery
+                    Layout.fillWidth: true
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.textDim
+                    wrapMode: Text.WordWrap
+                    text: !Pods.daemonReachable
+                        ? "Start podsd.service (after switching NixOS) to manage AirPods."
+                        : "Connect your AirPods via Bluetooth or put a bud in your ear."
+                }
+
                 // Battery meters: single headset card for AirPods Max, or Left / Right / Case cards for buds.
                 BatteryCard {
-                    visible: Pods.isHeadset
+                    visible: (Pods.connected || Pods.hasAnyBattery) && Pods.isHeadset
                     label: "Headphones"
                     level: Pods.headsetBattery.level
                     charging: Pods.headsetBattery.charging
                 }
 
                 RowLayout {
-                    visible: !Pods.isHeadset
+                    visible: (Pods.connected || Pods.hasAnyBattery) && !Pods.isHeadset
                     Layout.fillWidth: true
                     spacing: Theme.spaceXxs
 
@@ -253,17 +269,17 @@ BarButton {
                     }
                 }
 
-                // Listening modes (only on models with noise control)
-                Separator { visible: Pods.supportsNoiseControl && Pods.availableModes.length > 0 }
+                // Listening modes (only while connected on models with noise control)
+                Separator { visible: Pods.connected && Pods.supportsNoiseControl && Pods.availableModes.length > 0 }
 
                 StyledText {
-                    visible: Pods.supportsNoiseControl && Pods.availableModes.length > 0
+                    visible: Pods.connected && Pods.supportsNoiseControl && Pods.availableModes.length > 0
                     text: "Listening mode"
                     font.weight: Font.DemiBold
                 }
 
                 ColumnLayout {
-                    visible: Pods.supportsNoiseControl && Pods.availableModes.length > 0
+                    visible: Pods.connected && Pods.supportsNoiseControl && Pods.availableModes.length > 0
                     Layout.fillWidth: true
                     spacing: 2
 
@@ -291,7 +307,7 @@ BarButton {
 
                 // Adaptive noise level slider (only while Adaptive mode is active)
                 ColumnLayout {
-                    visible: Pods.supportsAdaptive && Pods.noiseMode === Pods.noiseAdaptive
+                    visible: Pods.connected && Pods.supportsAdaptive && Pods.noiseMode === Pods.noiseAdaptive
                     Layout.fillWidth: true
                     spacing: Theme.spaceXxxs
 
@@ -322,10 +338,10 @@ BarButton {
                 }
 
                 // Conversation Awareness & One-Bud ANC switches
-                Separator { visible: Pods.supportsConversationalAwareness || Pods.supportsOneBudANC }
+                Separator { visible: Pods.connected && (Pods.supportsConversationalAwareness || Pods.supportsOneBudANC) }
 
                 RowLayout {
-                    visible: Pods.supportsConversationalAwareness
+                    visible: Pods.connected && Pods.supportsConversationalAwareness
                     Layout.fillWidth: true
                     spacing: Theme.spaceXs
 
@@ -358,7 +374,7 @@ BarButton {
                 }
 
                 RowLayout {
-                    visible: Pods.supportsOneBudANC
+                    visible: Pods.connected && Pods.supportsOneBudANC
                     Layout.fillWidth: true
                     spacing: Theme.spaceXs
 
@@ -455,11 +471,29 @@ BarButton {
                 Separator {}
 
                 ListItem {
+                    visible: Pods.connected
                     icon: "link_off"
                     text: "Disconnect"
                     onClicked: {
                         Pods.disconnect();
                         pop.close();
+                    }
+                }
+
+                ListItem {
+                    visible: !Pods.connected && Pods.daemonReachable
+                    icon: "bluetooth_connected"
+                    text: "Connect"
+                    onClicked: Pods.connect()
+                }
+
+                ListItem {
+                    visible: !Pods.connected && !Pods.daemonReachable
+                    icon: "bluetooth"
+                    text: "Open Bluetooth settings"
+                    onClicked: {
+                        Popups.close();
+                        SettingsState.openPage("bluetooth", "");
                     }
                 }
             }

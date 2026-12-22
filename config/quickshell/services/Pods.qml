@@ -95,6 +95,11 @@ Singleton {
 
     readonly property bool micActive: micCue !== ""
 
+    readonly property bool hasAnyBattery: {
+        if (isHeadset) return headsetBattery.level >= 0;
+        return leftPod.level >= 0 || rightPod.level >= 0 || caseBattery.level >= 0;
+    }
+
     readonly property int lowestLevel: {
         const list = isHeadset ? [headsetBattery] : [leftPod, rightPod];
         let low = -1;
@@ -365,6 +370,11 @@ Singleton {
         const names = ["one", "both", "off"];
         if (behavior < 0 || behavior >= names.length) return;
         _enqueue(["pods", "set", "ear_detection", names[behavior]], "earDetectionBehavior", behavior);
+    }
+
+    function connect() {
+        if (!daemonReachable) return;
+        _enqueue(["pods", "do", "connect"], "", null);
     }
 
     function disconnect() {
