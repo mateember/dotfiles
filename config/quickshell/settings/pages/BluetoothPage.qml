@@ -121,6 +121,7 @@ ColumnLayout {
         visible: Bt.available && Bt.enabled
         title: "Paired Devices"
         description: Bt.pairedDevices.length > 0 ? "Tap to connect/disconnect, or manage trust and removal" : "No paired devices yet"
+        cardVisible: Bt.pairedDevices.length > 0
 
         Repeater {
             model: Bt.pairedDevices

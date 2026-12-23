@@ -121,6 +121,7 @@ ColumnLayout {
     SettingsSection {
         title: "Removable Drives"
         description: Storage.count > 0 ? "Mounted USB & SD media" : "No removable drives currently connected"
+        cardVisible: Storage.count > 0
 
         Repeater {
             model: Storage.drives

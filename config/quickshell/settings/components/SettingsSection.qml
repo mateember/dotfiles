@@ -12,6 +12,7 @@ ColumnLayout {
     default property alias content: card.content
     property int cardPadding: Theme.spaceXs
     property int cardSpacing: 2
+    property bool cardVisible: true
 
     Layout.fillWidth: true
     spacing: Theme.spaceXxs
@@ -43,6 +44,7 @@ ColumnLayout {
 
     SettingsCard {
         id: card
+        visible: root.cardVisible
         padding: root.cardPadding
         spacing: root.cardSpacing
     }
