@@ -4,6 +4,20 @@
 HYPR = os.getenv("HOME") .. "/.config/hypr"
 HCS_QS = "qs"   -- prefix for shell IPC calls in binds
 
+local function read_hostname()
+    for _, path in ipairs({ "/proc/sys/kernel/hostname", "/etc/hostname" }) do
+        local f = io.open(path, "r")
+        if f then
+            local h = (f:read("*l") or ""):match("^%s*(.-)%s*$")
+            f:close()
+            if h ~= "" then return h end
+        end
+    end
+    return ""
+end
+
+HCS_HOSTNAME = read_hostname()
+
 -- Single source of truth for the built-in laptop panel (eDP-1).
 -- Persisted monitor overrides in hypr-overrides.lua may set `_G.hcs_laptop_panel`
 -- so lid-open, wake-panel.sh, sunshine.sh, and Brightness 60/120 Hz toggles all

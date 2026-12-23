@@ -285,10 +285,59 @@ _G.hcs_alt_tab_prev = function() step_alt_tab(-1) end
 hl.bind("ALT + Tab", _G.hcs_alt_tab_next, { description = "Switch to latest window (across workspaces & monitors)" })
 hl.bind("ALT + SHIFT + Tab", _G.hcs_alt_tab_prev, { description = "Switch to previous window in MRU order" })
 
-for i = 1, 10 do
-    local key = i % 10 -- workspace 10 on key 0
-    hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))
-    hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i, follow = true }))
+if HCS_HOSTNAME == "matenix" then
+    -- matenix dual-monitor workspace banks:
+    --   1–10  -> Left Samsung (DP-3)
+    --   11–20 -> Right Dell (HDMI-A-1)
+    -- SUPER + 1..0 switches within the focused monitor's bank;
+    -- SUPER + ALT + 1..0 jumps directly to the other monitor's bank.
+    local mon1_desc = "Samsung Electric Company LF22T370F H4LT900057"
+    local mon2_desc = "Dell Inc. DELL U2412M 0FFXD4152LWL"
+    local mon1_rule = "desc:" .. mon1_desc
+    local mon2_rule = "desc:" .. mon2_desc
+
+    for i = 1, 10 do
+        local r1 = { workspace = tostring(i), monitor = mon1_rule }
+        local r2 = { workspace = tostring(10 + i), monitor = mon2_rule }
+        if i == 1 then
+            r1.default = true
+            r2.default = true
+        end
+        hl.workspace_rule(r1)
+        hl.workspace_rule(r2)
+    end
+
+    local function matenix_bank_offset(other)
+        local m = hl.get_active_monitor()
+        local on_mon2 = m and (m.description == mon2_desc or m.name == "HDMI-A-1")
+        if other then on_mon2 = not on_mon2 end
+        return on_mon2 and 10 or 0
+    end
+
+    for i = 1, 10 do
+        local key = i % 10 -- 10th slot on key 0
+        hl.bind(mainMod .. " + " .. key, function()
+            hl.dispatch(hl.dsp.focus({ workspace = matenix_bank_offset(false) + i }))
+        end, { description = "Switch to workspace slot " .. i .. " on active monitor" })
+
+        hl.bind(mainMod .. " + SHIFT + " .. key, function()
+            hl.dispatch(hl.dsp.window.move({ workspace = matenix_bank_offset(false) + i, follow = true }))
+        end, { description = "Move window to workspace slot " .. i .. " on active monitor" })
+
+        hl.bind(mainMod .. " + ALT + " .. key, function()
+            hl.dispatch(hl.dsp.focus({ workspace = matenix_bank_offset(true) + i }))
+        end, { description = "Switch to workspace slot " .. i .. " on other monitor" })
+
+        hl.bind(mainMod .. " + ALT + SHIFT + " .. key, function()
+            hl.dispatch(hl.dsp.window.move({ workspace = matenix_bank_offset(true) + i, follow = true }))
+        end, { description = "Move window to workspace slot " .. i .. " on other monitor" })
+    end
+else
+    for i = 1, 10 do
+        local key = i % 10 -- workspace 10 on key 0
+        hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))
+        hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i, follow = true }))
+    end
 end
 
 hl.bind(mainMod .. " + S", hl.dsp.workspace.toggle_special("magic"))

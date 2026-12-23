@@ -112,8 +112,10 @@ qs -p ~/.config/quickshell/lock.qml ipc call lock <lock|lockForSleep|wakeFromSle
 | `SUPER + M` | Exit Session | Stops the UWSM session cleanly (or exits Hyprland directly). |
 | `SUPER + P` | Pseudotile | Toggles pseudotiling (dwindle layout). |
 | `SUPER + J` | Toggle Split | Toggles split orientation (dwindle layout). |
-| `SUPER + 1 … 0` | Switch Workspace | Switches to workspace 1 through 10. |
-| `SUPER + SHIFT + 1 … 0` | Move to Workspace | Moves the active window to workspace 1 through 10 and follows it. |
+| `SUPER + 1 … 0` | Switch Workspace | Switches to workspace 1 through 10 (on `matenix`: monitor-aware — `1–10` on left Samsung, `11–20` on right Dell). |
+| `SUPER + SHIFT + 1 … 0` | Move to Workspace | Moves the active window to workspace 1 through 10 (on `matenix`: active monitor's bank) and follows it. |
+| `SUPER + ALT + 1 … 0` | Switch Other Monitor's Workspace (`matenix`) | Jumps directly to slot 1–10 on the other monitor (`11–20` from Samsung, `1–10` from Dell). |
+| `SUPER + ALT + SHIFT + 1 … 0` | Move to Other Monitor's Workspace (`matenix`) | Moves the active window directly to slot 1–10 on the other monitor and follows it. |
 | `SUPER + S` | Toggle Scratchpad | Shows or hides the `special:magic` scratchpad workspace. |
 | `SUPER + SHIFT + S` | Move to Scratchpad | Moves the active window to `special:magic` and follows it. |
 | `SUPER + Left Drag` | Move Window | Drags window with the mouse. |
