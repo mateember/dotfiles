@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Widgets
 import qs
 import qs.components
 import qs.services
@@ -12,15 +13,7 @@ ColumnLayout {
     spacing: Theme.spaceM
 
     property string tab: "defaults"      // "defaults" | "autostart" | "services"
-    property string expandedRole: ""
     property string svcFilter: ""
-
-    readonly property var allApps: {
-        return DesktopEntries.applications.values
-            .filter(e => !e.noDisplay)
-            .slice()
-            .sort((a, b) => a.name.localeCompare(b.name));
-    }
 
     readonly property var filteredServices: {
         const q = root.svcFilter.trim().toLowerCase();
@@ -32,23 +25,54 @@ ColumnLayout {
         });
     }
 
-    function appNameForDesktop(desktopFile: string): string {
-        if (!desktopFile) return "Not set";
+    readonly property bool anyPartialDefault: {
+        for (const r of SystemManager.defaultRoles) {
+            const cur = SystemManager.defaultAppMap[r.id] || "";
+            if (!cur) continue;
+            const cov = SystemManager.defaultAppCoverage[r.id];
+            if (cov && cov.total > 1 && cov.matched > 0 && cov.matched < cov.total) return true;
+        }
+        return false;
+    }
+
+    function resolveAppInfo(desktopFile: string): var {
+        if (!desktopFile) return { name: "Not set", icon: "", hasApp: false };
+        const meta = SystemManager.desktopMeta(desktopFile);
+        if (meta) return { name: meta.name, icon: meta.icon || "", hasApp: true };
         const clean = desktopFile.replace(/\.desktop$/i, "");
         const match = DesktopEntries.byId(clean) || DesktopEntries.byId(desktopFile);
-        return match ? match.name : desktopFile;
+        if (match) return { name: match.name, icon: match.icon || "", hasApp: true };
+        return { name: clean, icon: "", hasApp: true };
+    }
+
+    function syncAllPartialRoles() {
+        for (const r of SystemManager.defaultRoles) {
+            const cur = SystemManager.defaultAppMap[r.id] || "";
+            if (!cur) continue;
+            const cov = SystemManager.defaultAppCoverage[r.id];
+            if (cov && cov.total > 1 && cov.matched > 0 && cov.matched < cov.total) {
+                SystemManager.syncDefaultRole(r.id);
+            }
+        }
     }
 
     Component.onCompleted: {
+        if (SettingsState.activeSubTab === "autostart" || SettingsState.activeSubTab === "services" || SettingsState.activeSubTab === "defaults") {
+            root.tab = SettingsState.activeSubTab;
+        }
         SystemManager.refreshDefaultApps();
         SystemManager.refreshAutostart();
         SystemManager.refreshUserServices();
     }
 
+    onTabChanged: {
+        if (tab !== "defaults") appChooser.close();
+    }
+
     SettingsPageHeader {
         icon: "apps"
         title: "Apps, Autostart & Services"
-        subtitle: "Manage default applications (xdg-mime), startup entries, and user systemd units"
+        subtitle: "Manage default applications, startup entries, and user systemd units"
 
         SettingsActionButton {
             icon: "refresh"
@@ -71,77 +95,266 @@ ColumnLayout {
         onPicked: id => root.tab = id
     }
 
-    // ---- Default Applications ----
+    // ---- Default Applications (Desktop Form Layout) ----
     SettingsSection {
         visible: root.tab === "defaults"
         title: "Default Applications"
-        description: "Tap a category to pick its default handler via xdg-mime"
+        description: "Choose default handlers for links and file types (~/.config/mimeapps.list)"
+        cardPadding: 6
+        cardSpacing: 0
 
         Repeater {
             model: SystemManager.defaultRoles
             delegate: ColumnLayout {
-                id: roleCol
+                id: roleItem
                 required property var modelData
+                required property int index
+
                 readonly property string curDesktop: SystemManager.defaultAppMap[modelData.id] || ""
-                readonly property bool expanded: root.expandedRole === modelData.id
+                readonly property var appInfo: root.resolveAppInfo(curDesktop)
+                readonly property var cov: SystemManager.defaultAppCoverage[modelData.id] || null
+                readonly property bool isPartial: curDesktop !== "" && cov !== null && cov.total > 1 && cov.matched > 0 && cov.matched < cov.total
+                readonly property bool menuOpen: appChooser.open && appChooser.role !== null && appChooser.role.id === modelData.id
 
                 Layout.fillWidth: true
-                spacing: 4
+                spacing: 0
 
-                SettingsRow {
-                    icon: roleCol.modelData.icon
-                    highlighted: roleCol.expanded
-                    clickable: true
-                    title: roleCol.modelData.label
-                    subtitle: root.appNameForDesktop(roleCol.curDesktop) + "  (" + roleCol.modelData.mime + ")"
-                    onClicked: root.expandedRole = roleCol.expanded ? "" : roleCol.modelData.id
-
-                    Icon {
-                        icon: roleCol.expanded ? "expand_less" : "expand_more"
-                        color: Theme.textDim
-                    }
+                // Crisp desktop hairline divider between category rows
+                Rectangle {
+                    visible: roleItem.index > 0
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 52
+                    Layout.rightMargin: 12
+                    implicitHeight: 1
+                    color: Theme.divider
+                    opacity: 0.55
                 }
 
-                // Inline searchable picker
-                ColumnLayout {
-                    visible: roleCol.expanded
+                Rectangle {
                     Layout.fillWidth: true
-                    Layout.leftMargin: Theme.spaceM
-                    Layout.rightMargin: Theme.spaceXs
-                    Layout.bottomMargin: 8
-                    spacing: 6
+                    implicitHeight: 58
+                    radius: Theme.radiusS
+                    color: roleItem.menuOpen ? Theme.alpha(Theme.accent, 0.08)
+                         : rowHover.hovered ? Theme.surface0
+                         : "transparent"
+                    Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
-                    TextField {
-                        id: appSearch
-                        Layout.fillWidth: true
-                        implicitHeight: 36
-                        placeholder: "Filter installed applications…"
+                    // Subtle row hover feedback (does not steal clicks from controls inside)
+                    HoverHandler {
+                        id: rowHover
                     }
 
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: 6
-                        Repeater {
-                            model: {
-                                const q = appSearch.text.trim().toLowerCase();
-                                return root.allApps
-                                    .filter(e => !q || e.name.toLowerCase().includes(q) || e.id.toLowerCase().includes(q))
-                                    .slice(0, 18);
+                    RowLayout {
+                        anchors {
+                            fill: parent
+                            leftMargin: 10
+                            rightMargin: 10
+                        }
+                        spacing: Theme.spaceXs
+
+                        // Category Icon Badge
+                        Rectangle {
+                            implicitWidth: 34
+                            implicitHeight: 34
+                            radius: Theme.radiusS
+                            color: roleItem.menuOpen ? Theme.alpha(Theme.accent, 0.22) : Theme.surface1
+
+                            Icon {
+                                anchors.centerIn: parent
+                                icon: roleItem.modelData.icon
+                                size: 18
+                                color: roleItem.menuOpen ? Theme.accent : Theme.text
                             }
-                            delegate: SettingsActionButton {
-                                required property var modelData
-                                active: roleCol.curDesktop.replace(/\.desktop$/, "") === modelData.id.replace(/\.desktop$/, "")
-                                text: modelData.name
-                                onClicked: {
-                                    SystemManager.setDefaultApp(roleCol.modelData.id, modelData.id);
-                                    root.expandedRole = "";
+                        }
+
+                        // Category Label, Summary & Partial-Sync Action
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+
+                                StyledText {
+                                    text: roleItem.modelData.label
+                                    font.weight: Font.Medium
+                                    color: roleItem.menuOpen ? Theme.textStrong : Theme.text
+                                    elide: Text.ElideRight
                                 }
+
+                                // Quiet one-click sync chip when only a subset of MIME types in mimeapps.list match
+                                Rectangle {
+                                    visible: roleItem.isPartial
+                                    implicitWidth: syncRow.implicitWidth + 10
+                                    implicitHeight: 20
+                                    radius: Theme.radiusXs
+                                    color: syncMouse.pressed ? Theme.componentPressed
+                                         : syncMouse.containsMouse ? Theme.alpha(Theme.accent, 0.18)
+                                         : Theme.surface1
+                                    border.width: 1
+                                    border.color: syncMouse.containsMouse ? Theme.alpha(Theme.accent, 0.5) : Theme.divider
+                                    Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                                    RowLayout {
+                                        id: syncRow
+                                        anchors.centerIn: parent
+                                        spacing: 4
+
+                                        Icon {
+                                            icon: "sync"
+                                            size: 12
+                                            color: syncMouse.containsMouse ? Theme.accent : Theme.textDim
+                                        }
+
+                                        StyledText {
+                                            text: roleItem.cov
+                                                ? (roleItem.cov.matched + "/" + roleItem.cov.total + " · Apply all")
+                                                : "Apply all"
+                                            font.pixelSize: 11
+                                            font.weight: Font.Medium
+                                            color: syncMouse.containsMouse ? Theme.accent : Theme.textDim
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: syncMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: SystemManager.syncDefaultRole(roleItem.modelData.id)
+                                    }
+                                }
+                            }
+
+                            StyledText {
+                                Layout.fillWidth: true
+                                text: roleItem.modelData.summary || roleItem.modelData.mime
+                                font.pixelSize: Theme.fontSizeSmall
+                                color: Theme.textDim
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        // Desktop ComboBox-style Application Selector Button
+                        Rectangle {
+                            id: comboBtn
+                            Layout.preferredWidth: root.width < 580 ? 196 : 244
+                            implicitHeight: 36
+                            radius: Theme.radiusS
+                            activeFocusOnTab: true
+
+                            color: roleItem.menuOpen ? Theme.primaryHover
+                                 : comboMouse.pressed ? Theme.primaryPressed
+                                 : comboMouse.containsMouse ? Theme.primaryHover
+                                 : Theme.primaryComponent
+                            border.width: (roleItem.menuOpen || comboBtn.activeFocus) ? 1.5 : 1
+                            border.color: (roleItem.menuOpen || comboBtn.activeFocus) ? Theme.accent
+                                        : comboMouse.containsMouse ? Theme.componentBorder
+                                        : Theme.divider
+                            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                            Keys.onReturnPressed: appChooser.openFor(roleItem.modelData, roleItem.curDesktop, comboBtn)
+                            Keys.onEnterPressed: appChooser.openFor(roleItem.modelData, roleItem.curDesktop, comboBtn)
+                            Keys.onSpacePressed: appChooser.openFor(roleItem.modelData, roleItem.curDesktop, comboBtn)
+
+                            RowLayout {
+                                anchors {
+                                    fill: parent
+                                    leftMargin: 10
+                                    rightMargin: 8
+                                }
+                                spacing: 8
+
+                                IconImage {
+                                    visible: roleItem.appInfo.hasApp
+                                    implicitSize: 20
+                                    asynchronous: true
+                                    property bool failed: false
+                                    property string iconName: roleItem.appInfo.icon || ""
+                                    onIconNameChanged: failed = false
+                                    onStatusChanged: if (status === Image.Error) failed = true
+                                    source: {
+                                        if (!roleItem.appInfo.hasApp) return "";
+                                        if (failed || !iconName) return Quickshell.iconPath("application-x-executable");
+                                        return iconName.startsWith("/") ? ("file://" + iconName) : Quickshell.iconPath(iconName, "application-x-executable");
+                                    }
+                                }
+
+                                Icon {
+                                    visible: !roleItem.appInfo.hasApp
+                                    icon: "apps"
+                                    size: 18
+                                    color: Theme.textDim
+                                }
+
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    text: roleItem.appInfo.name
+                                    font.pixelSize: Theme.fontSizeSmall
+                                    font.weight: roleItem.appInfo.hasApp ? Font.Medium : Font.Normal
+                                    color: roleItem.appInfo.hasApp ? Theme.textStrong : Theme.textDim
+                                    elide: Text.ElideRight
+                                }
+
+                                Icon {
+                                    icon: roleItem.menuOpen ? "expand_less" : "unfold_more"
+                                    size: 16
+                                    color: roleItem.menuOpen ? Theme.accent : Theme.textDim
+                                }
+                            }
+
+                            MouseArea {
+                                id: comboMouse
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: appChooser.openFor(roleItem.modelData, roleItem.curDesktop, comboBtn)
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    // ---- Default Apps Footer Bar (Feedback & Bulk Sync) ----
+    RowLayout {
+        visible: root.tab === "defaults"
+        Layout.fillWidth: true
+        Layout.leftMargin: 4
+        Layout.rightMargin: 4
+        Layout.topMargin: -Theme.spaceXs
+        spacing: Theme.spaceXs
+
+        Icon {
+            icon: SystemManager.defaultAppsStatus !== "" ? "check_circle" : "info"
+            size: 15
+            color: SystemManager.defaultAppsStatus !== "" ? Theme.success : Theme.textDim
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            text: SystemManager.defaultAppsStatus !== ""
+                ? SystemManager.defaultAppsStatus
+                : "Choosing an app updates all related file types and links in ~/.config/mimeapps.list"
+            font.pixelSize: Theme.fontSizeSmall
+            color: SystemManager.defaultAppsStatus !== "" ? Theme.text : Theme.textDim
+            elide: Text.ElideRight
+        }
+
+        SettingsActionButton {
+            visible: root.anyPartialDefault
+            icon: "done_all"
+            text: "Sync All Types"
+            onClicked: root.syncAllPartialRoles()
+        }
+    }
+
+    // Floating desktop application chooser dropdown
+    AppChooserMenu {
+        id: appChooser
+        onPicked: (roleId, desktopFile) => SystemManager.setDefaultApp(roleId, desktopFile)
     }
 
     // ---- XDG Autostart ----

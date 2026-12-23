@@ -163,7 +163,7 @@ Singleton {
             title: "Apps, Autostart & Services",
             subtitle: "Default apps, startup entries & systemd units",
             icon: "apps",
-            keywords: ["apps", "default", "browser", "terminal", "files", "xdg-mime", "autostart", "startup", "systemd", "services", "hypridle", "pipewire", "portal"]
+            keywords: ["apps", "default", "browser", "pdf", "viewer", "files", "editor", "image", "video", "audio", "archive", "mail", "html", "mime", "mimeapps", "xdg-mime", "autostart", "startup", "systemd", "services", "hypridle", "pipewire", "portal"]
         },
 
         // System

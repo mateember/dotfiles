@@ -58,15 +58,259 @@ Singleton {
 
     // ---- Default Apps ----
     readonly property var defaultRoles: [
-        { id: "browser",  label: "Web Browser",   icon: "public",          mime: "x-scheme-handler/https", extraMimes: ["x-scheme-handler/http", "text/html"] },
-        { id: "files",    label: "File Manager",  icon: "folder",          mime: "inode/directory",        extraMimes: [] },
-        { id: "editor",   label: "Text Editor",   icon: "edit_note",       mime: "text/plain",             extraMimes: [] },
-        { id: "image",    label: "Image Viewer",  icon: "image",           mime: "image/png",              extraMimes: ["image/jpeg", "image/webp"] },
-        { id: "video",    label: "Video Player",  icon: "movie",           mime: "video/mp4",              extraMimes: ["video/x-matroska", "video/webm"] },
-        { id: "audio",    label: "Audio Player",  icon: "music_note",      mime: "audio/mpeg",             extraMimes: ["audio/flac", "audio/ogg"] },
-        { id: "pdf",      label: "PDF Viewer",    icon: "picture_as_pdf",  mime: "application/pdf",        extraMimes: [] }
+        {
+            id: "browser",
+            label: "Web Browser",
+            icon: "public",
+            summary: "HTTP/HTTPS links, HTML & XHTML files",
+            mime: "x-scheme-handler/https",
+            matchMimes: ["x-scheme-handler/https", "x-scheme-handler/http"],
+            preferCategories: ["WebBrowser"],
+            extraMimes: [
+                "x-scheme-handler/http",
+                "text/html",
+                "application/xhtml+xml",
+                "application/xhtml_xml",
+                "application/x-extension-htm",
+                "application/x-extension-html",
+                "application/x-extension-shtml",
+                "application/x-extension-xhtml",
+                "application/x-extension-xht",
+                "x-scheme-handler/about",
+                "x-scheme-handler/unknown"
+            ],
+            optionalMimes: [
+                "x-scheme-handler/ftp",
+                "application/rss+xml",
+                "application/rdf+xml",
+                "application/vnd.mozilla.xul+xml",
+                "text/mml"
+            ]
+        },
+        {
+            id: "pdf",
+            label: "PDF Viewer",
+            icon: "picture_as_pdf",
+            summary: "PDF & compressed PDF documents",
+            mime: "application/pdf",
+            matchMimes: ["application/pdf"],
+            preferCategories: ["Viewer", "Office"],
+            extraMimes: [
+                "application/x-pdf",
+                "application/x-bzpdf",
+                "application/x-gzpdf",
+                "application/x-xzpdf",
+                "application/x-wwf"
+            ],
+            optionalMimes: [
+                "application/postscript",
+                "application/x-gzpostscript",
+                "application/x-bzpostscript",
+                "application/oxps",
+                "application/vnd.ms-xpsdocument",
+                "image/vnd.djvu"
+            ]
+        },
+        {
+            id: "files",
+            label: "File Manager",
+            icon: "folder",
+            summary: "Folders & local file locations",
+            mime: "inode/directory",
+            matchMimes: ["inode/directory"],
+            preferCategories: ["FileManager"],
+            extraMimes: [
+                "x-scheme-handler/file"
+            ],
+            optionalMimes: [
+                "application/x-gnome-saved-search"
+            ]
+        },
+        {
+            id: "editor",
+            label: "Text Editor",
+            icon: "edit_note",
+            summary: "Plain text, Markdown, JSON, YAML, scripts & code",
+            mime: "text/plain",
+            matchMimes: ["text/plain"],
+            preferCategories: ["TextEditor", "IDE", "Development"],
+            extraMimes: [
+                "application/x-zerosize",
+                "text/markdown",
+                "text/x-markdown",
+                "application/json",
+                "text/yaml",
+                "application/x-yaml",
+                "application/yaml",
+                "application/toml",
+                "text/x-toml",
+                "text/csv",
+                "text/xml",
+                "application/xml",
+                "text/x-log",
+                "text/x-ini",
+                "text/x-patch",
+                "text/x-diff",
+                "text/x-shellscript",
+                "application/x-shellscript",
+                "text/x-python",
+                "text/x-csrc",
+                "text/x-chdr",
+                "text/x-c++src",
+                "text/x-c++hdr",
+                "text/x-makefile",
+                "text/css",
+                "text/javascript",
+                "application/javascript",
+                "text/x-lua",
+                "text/x-nix"
+            ],
+            extraPrefix: "text/",
+            excludeExtras: ["text/html", "text/calendar", "text/vcard", "text/x-vcard", "text/directory", "text/mml"]
+        },
+        {
+            id: "image",
+            label: "Image Viewer",
+            icon: "image",
+            summary: "PNG, JPEG, WebP, GIF, SVG, AVIF, HEIF, BMP, TIFF…",
+            mime: "image/png",
+            matchMimes: ["image/png", "image/jpeg"],
+            preferCategories: ["Viewer", "Photography", "Graphics"],
+            extraMimes: [
+                "image/jpeg",
+                "image/webp",
+                "image/x-webp",
+                "image/gif",
+                "image/bmp",
+                "image/tiff",
+                "image/svg+xml",
+                "image/avif",
+                "image/heif",
+                "image/heic",
+                "image/jxl",
+                "image/x-icon",
+                "image/vnd.microsoft.icon",
+                "image/x-tga",
+                "image/x-portable-pixmap",
+                "image/x-portable-bitmap",
+                "image/x-portable-graymap",
+                "image/x-portable-anymap",
+                "image/jp2"
+            ],
+            extraPrefix: "image/",
+            excludeExtras: ["image/vnd.djvu", "image/vnd.adobe.photoshop", "image/x-psd", "image/x-psb", "image/x-xcf"]
+        },
+        {
+            id: "video",
+            label: "Video Player",
+            icon: "movie",
+            summary: "MP4, MKV, WebM, MOV, AVI, FLV, MPEG, Ogg…",
+            mime: "video/mp4",
+            matchMimes: ["video/mp4", "video/x-matroska", "video/webm"],
+            preferCategories: ["Video", "Player"],
+            extraMimes: [
+                "video/x-matroska",
+                "application/x-matroska",
+                "video/webm",
+                "video/quicktime",
+                "video/x-msvideo",
+                "video/avi",
+                "video/x-flv",
+                "video/mpeg",
+                "video/ogg",
+                "video/x-ogm+ogg",
+                "video/x-theora+ogg",
+                "video/x-ms-wmv",
+                "video/x-m4v",
+                "video/3gpp",
+                "video/3gpp2",
+                "video/mp2t",
+                "video/x-ms-asf"
+            ],
+            extraPrefix: "video/"
+        },
+        {
+            id: "audio",
+            label: "Audio Player",
+            icon: "music_note",
+            summary: "MP3, FLAC, Ogg, Opus, M4A, AAC, WAV & playlists",
+            mime: "audio/mpeg",
+            matchMimes: ["audio/mpeg", "audio/flac", "audio/ogg"],
+            preferCategories: ["Audio", "Music", "Player"],
+            extraMimes: [
+                "audio/mp3",
+                "audio/flac",
+                "audio/x-flac",
+                "audio/ogg",
+                "audio/opus",
+                "audio/vorbis",
+                "audio/x-vorbis+ogg",
+                "audio/mp4",
+                "audio/x-m4a",
+                "audio/m4a",
+                "audio/aac",
+                "audio/x-aac",
+                "audio/wav",
+                "audio/x-wav",
+                "audio/webm",
+                "audio/x-ms-wma",
+                "audio/x-ape",
+                "audio/x-wavpack",
+                "audio/aiff",
+                "audio/x-aiff",
+                "audio/mpegurl",
+                "audio/x-mpegurl",
+                "application/ogg"
+            ],
+            extraPrefix: "audio/"
+        },
+        {
+            id: "archive",
+            label: "Archive Manager",
+            icon: "folder_zip",
+            summary: "ZIP, TAR, GZ, BZ2, XZ, ZSTD, 7z & RAR archives",
+            mime: "application/zip",
+            matchMimes: ["application/zip", "application/x-tar"],
+            preferCategories: ["Archiving", "Compression"],
+            extraMimes: [
+                "application/x-tar",
+                "application/gzip",
+                "application/x-gzip",
+                "application/x-compressed-tar",
+                "application/x-bzip2",
+                "application/x-bzip-compressed-tar",
+                "application/x-bzip2-compressed-tar",
+                "application/x-xz",
+                "application/x-xz-compressed-tar",
+                "application/zstd",
+                "application/x-zstd-compressed-tar",
+                "application/x-7z-compressed",
+                "application/vnd.rar",
+                "application/x-rar",
+                "application/x-rar-compressed"
+            ]
+        },
+        {
+            id: "mail",
+            label: "Email Client",
+            icon: "mail",
+            summary: "mailto: links & .eml email messages",
+            mime: "x-scheme-handler/mailto",
+            matchMimes: ["x-scheme-handler/mailto"],
+            preferCategories: ["Email"],
+            extraMimes: [
+                "message/rfc822"
+            ]
+        }
     ]
-    property var defaultAppMap: ({})     // roleId -> desktopFile (e.g. "brave-browser.desktop")
+    property var defaultAppMap: ({})       // roleId -> desktopFile (e.g. "ardia.desktop")
+    property var defaultAppCoverage: ({})  // roleId -> { matched, total }
+    property var roleHandlers: ({})        // roleId -> [{ desktopFile, name, genericName, comment, icon, noDisplay, preferred }]
+    property var desktopAppsCatalog: []    // all visible installed desktop entries sorted by name
+    property var desktopMetaMap: ({})      // desktopFile -> { desktopFile, name, genericName, comment, icon, noDisplay, mimes }
+    property bool defaultAppsLoading: false
+    property string defaultAppsStatus: ""
+    property var _mimeSetQueue: []
 
     // ---- Autostart Entries ----
     property var autostartApps: []       // [{ file, name, exec, enabled, system, path }]
@@ -302,42 +546,398 @@ Singleton {
         }
     }
 
-    // ---- Default Apps (`xdg-mime`) ----
+    // ---- Default Apps (`mimeapps.list` + desktop entry MIME scanning) ----
+    function mimesForRole(roleId: string, desktopId: string): var {
+        const role = defaultRoles.find(r => r.id === roleId);
+        if (!role) return [];
+        const seen = {};
+        const out = [];
+        const pushMime = m => {
+            const s = String(m || "").trim();
+            if (!s || s.includes("*") || !/^[A-Za-z0-9.+_-]+\/[A-Za-z0-9.+_-]+$/.test(s)) return;
+            if (!seen[s]) { seen[s] = true; out.push(s); }
+        };
+        pushMime(role.mime);
+        for (const m of (role.extraMimes || [])) pushMime(m);
+
+        const df = desktopId ? (desktopId.endsWith(".desktop") ? desktopId : (desktopId + ".desktop")) : "";
+        const meta = df ? root.desktopMetaMap[df] : null;
+        if (meta && Array.isArray(meta.mimes)) {
+            const declared = {};
+            for (const m of meta.mimes) declared[m] = true;
+            for (const opt of (role.optionalMimes || [])) {
+                if (declared[opt]) pushMime(opt);
+            }
+            if (role.extraPrefix) {
+                const excl = {};
+                for (const ex of (role.excludeExtras || [])) excl[ex] = true;
+                for (const m of meta.mimes) {
+                    if (m.startsWith(role.extraPrefix) && !excl[m]) pushMime(m);
+                }
+            }
+        }
+        return out;
+    }
+
+    function desktopMeta(desktopFile: string): var {
+        if (!desktopFile) return null;
+        const df = desktopFile.endsWith(".desktop") ? desktopFile : (desktopFile + ".desktop");
+        return root.desktopMetaMap[df] || null;
+    }
+
     function refreshDefaultApps() {
-        if (!mimeQueryProc.running) mimeQueryProc.running = true;
+        if (mimeQueryProc.running) return;
+        root.defaultAppsLoading = true;
+        const spec = root.defaultRoles.map(r => ({
+            id: r.id,
+            mime: r.mime,
+            matchMimes: r.matchMimes || [r.mime],
+            preferCategories: r.preferCategories || [],
+            coreMimes: [r.mime].concat(r.extraMimes || [])
+        }));
+        mimeQueryProc.command = [
+            "python3", "-c",
+            `
+import glob, json, os, shutil, subprocess, sys
+
+roles = json.loads(sys.argv[1])
+data_home = os.path.expanduser(os.environ.get("XDG_DATA_HOME") or "~/.local/share")
+data_dirs = [data_home] + [d for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if d]
+
+apps = {}
+for d in data_dirs:
+    ad = os.path.join(d, "applications")
+    if not os.path.isdir(ad):
+        continue
+    for p in glob.glob(os.path.join(ad, "*.desktop")):
+        bn = os.path.basename(p)
+        if bn in apps:
+            continue
+        in_de = False
+        name = generic = comment = icon = ""
+        nodisp = hidden = False
+        mimes = []
+        cats = []
+        try:
+            with open(p, "r", encoding="utf-8", errors="replace") as f:
+                for raw in f:
+                    line = raw.strip()
+                    if not line or line.startswith("#"):
+                        continue
+                    if line.startswith("[") and line.endswith("]"):
+                        in_de = (line == "[Desktop Entry]")
+                        continue
+                    if not in_de or "=" not in line:
+                        continue
+                    k, v = line.split("=", 1)
+                    if k == "Name" and not name: name = v
+                    elif k == "GenericName" and not generic: generic = v
+                    elif k == "Comment" and not comment: comment = v
+                    elif k == "Icon" and not icon: icon = v
+                    elif k == "NoDisplay": nodisp = (v.lower() == "true")
+                    elif k == "Hidden": hidden = (v.lower() == "true")
+                    elif k == "MimeType": mimes = [m.strip() for m in v.split(";") if m.strip()]
+                    elif k == "Categories": cats = [c.strip() for c in v.split(";") if c.strip()]
+        except OSError:
+            continue
+        if hidden or not name:
+            continue
+        apps[bn] = {
+            "desktopFile": bn,
+            "name": name,
+            "genericName": generic,
+            "comment": comment,
+            "icon": icon,
+            "noDisplay": nodisp,
+            "mimes": mimes,
+            "categories": cats
+        }
+
+cfg_home = os.path.expanduser(os.environ.get("XDG_CONFIG_HOME") or "~/.config")
+mimeapps_path = os.path.join(cfg_home, "mimeapps.list")
+user_defaults = {}
+if os.path.isfile(mimeapps_path):
+    in_def = False
+    try:
+        with open(mimeapps_path, "r", encoding="utf-8", errors="replace") as f:
+            for raw in f:
+                line = raw.strip()
+                if not line or line.startswith("#"):
+                    continue
+                if line.startswith("[") and line.endswith("]"):
+                    in_def = (line == "[Default Applications]")
+                    continue
+                if in_def and "=" in line:
+                    k, v = line.split("=", 1)
+                    vals = [x.strip() for x in v.split(";") if x.strip()]
+                    if vals:
+                        user_defaults[k.strip()] = vals[0]
+    except OSError:
+        pass
+
+has_gio = shutil.which("gio") is not None
+env_c = dict(os.environ)
+env_c["LC_ALL"] = "C"
+
+def query_primary(mime):
+    if mime in user_defaults:
+        return user_defaults[mime]
+    if has_gio:
+        try:
+            res = subprocess.run(["gio", "mime", mime], capture_output=True, text=True, env=env_c, timeout=2)
+            for line in res.stdout.splitlines():
+                if line.startswith("Default application for") and ":" in line:
+                    cand = line.rsplit(":", 1)[1].strip()
+                    if cand.endswith(".desktop"):
+                        return cand
+        except Exception:
+            pass
+        return ""
+    try:
+        res = subprocess.run(["xdg-mime", "query", "default", mime], capture_output=True, text=True, timeout=2)
+        return res.stdout.strip()
+    except Exception:
+        return ""
+
+defaults = {}
+coverage = {}
+handlers = {}
+used_meta = set()
+
+for r in roles:
+    rid = r["id"]
+    cur = query_primary(r["mime"])
+    defaults[rid] = cur
+    if cur:
+        used_meta.add(cur)
+
+    core = r["coreMimes"]
+    matched = sum(1 for m in core if cur and user_defaults.get(m) == cur)
+    coverage[rid] = {"matched": matched, "total": len(core)}
+
+    match_set = set(r["matchMimes"])
+    pref_cats = set(r["preferCategories"])
+    r_list = []
+    for bn, a in apps.items():
+        if match_set.intersection(a["mimes"]) or bn == cur:
+            preferred = (not a["noDisplay"]) and bool(pref_cats.intersection(a["categories"]))
+            r_list.append({
+                "desktopFile": bn,
+                "name": a["name"],
+                "genericName": a["genericName"],
+                "comment": a["comment"],
+                "icon": a["icon"],
+                "noDisplay": a["noDisplay"],
+                "preferred": preferred
+            })
+            used_meta.add(bn)
+    r_list.sort(key=lambda x: (not x["preferred"], x["noDisplay"], x["name"].lower(), x["desktopFile"]))
+    handlers[rid] = r_list
+
+catalog = []
+for bn, a in apps.items():
+    if not a["noDisplay"]:
+        catalog.append({
+            "desktopFile": bn,
+            "name": a["name"],
+            "genericName": a["genericName"],
+            "comment": a["comment"],
+            "icon": a["icon"]
+        })
+        used_meta.add(bn)
+catalog.sort(key=lambda x: (x["name"].lower(), x["desktopFile"]))
+
+meta = {}
+for bn in used_meta:
+    a = apps.get(bn)
+    if a:
+        meta[bn] = {
+            "desktopFile": bn,
+            "name": a["name"],
+            "genericName": a["genericName"],
+            "comment": a["comment"],
+            "icon": a["icon"],
+            "noDisplay": a["noDisplay"],
+            "mimes": a["mimes"]
+        }
+
+print(json.dumps({
+    "defaults": defaults,
+    "coverage": coverage,
+    "handlers": handlers,
+    "catalog": catalog,
+    "meta": meta
+}))
+`,
+            JSON.stringify(spec)
+        ];
+        mimeQueryProc.running = true;
     }
 
     function setDefaultApp(roleId: string, desktopId: string) {
         const role = defaultRoles.find(r => r.id === roleId);
         if (!role || !desktopId) return;
         const desktopFile = desktopId.endsWith(".desktop") ? desktopId : (desktopId + ".desktop");
-        const mimes = [role.mime].concat(role.extraMimes || []);
+        if (!/^[A-Za-z0-9._+-]+\.desktop$/.test(desktopFile)) return;
+        const mimes = root.mimesForRole(roleId, desktopFile);
+        if (mimes.length === 0) return;
+
+        // Optimistic UI update
         const next = Object.assign({}, root.defaultAppMap);
         next[roleId] = desktopFile;
         root.defaultAppMap = next;
-        Quickshell.execDetached(["xdg-mime", "default", desktopFile].concat(mimes));
+        const nextCov = Object.assign({}, root.defaultAppCoverage);
+        const coreCount = 1 + (role.extraMimes ? role.extraMimes.length : 0);
+        nextCov[roleId] = { matched: coreCount, total: coreCount };
+        root.defaultAppCoverage = nextCov;
+
+        const meta = root.desktopMetaMap[desktopFile];
+        const appLabel = meta ? meta.name : desktopFile.replace(/\.desktop$/, "");
+        root.defaultAppsStatus = "Set " + appLabel + " as default " + role.label + " (" + mimes.length + " file types)";
+        defaultAppsStatusClear.restart();
+
+        root._mimeSetQueue = root._mimeSetQueue.concat([{ desktopFile: desktopFile, mimes: mimes }]);
+        _drainMimeSetQueue();
+    }
+
+    function syncDefaultRole(roleId: string) {
+        const cur = root.defaultAppMap[roleId] || "";
+        if (!cur) return;
+        root.setDefaultApp(roleId, cur);
+    }
+
+    function _drainMimeSetQueue() {
+        if (mimeSetProc.running || root._mimeSetQueue.length === 0) return;
+        const item = root._mimeSetQueue[0];
+        root._mimeSetQueue = root._mimeSetQueue.slice(1);
+        mimeSetProc.command = [
+            "python3", "-c",
+            `
+import json, os, sys, tempfile
+
+desktop_file = sys.argv[1]
+mimes = json.loads(sys.argv[2])
+cfg_home = os.path.expanduser(os.environ.get("XDG_CONFIG_HOME") or "~/.config")
+target = os.path.join(cfg_home, "mimeapps.list")
+if os.path.islink(target):
+    target = os.path.realpath(target)
+os.makedirs(os.path.dirname(target), exist_ok=True)
+
+lines = []
+if os.path.isfile(target):
+    with open(target, "r", encoding="utf-8", errors="replace") as f:
+        lines = f.read().splitlines(True)
+
+mime_set = set(mimes)
+written = set()
+out = []
+section = ""
+has_default_section = False
+
+def flush_missing_defaults(preserve_blank=False):
+    trailing_blanks = []
+    while out and out[-1].strip() == "":
+        trailing_blanks.append(out.pop())
+    if out and not out[-1].endswith("\\n"):
+        out[-1] += "\\n"
+    for m in mimes:
+        if m not in written:
+            out.append(f"{m}={desktop_file}\\n")
+            written.add(m)
+    if preserve_blank:
+        if trailing_blanks:
+            out.extend(reversed(trailing_blanks))
+        else:
+            out.append("\\n")
+
+for line in lines:
+    stripped = line.strip()
+    if stripped.startswith("[") and stripped.endswith("]"):
+        if section == "[Default Applications]":
+            flush_missing_defaults(preserve_blank=True)
+        section = stripped
+        if section == "[Default Applications]":
+            has_default_section = True
+        out.append(line)
+        continue
+
+    if section == "[Default Applications]" and "=" in stripped and not stripped.startswith("#"):
+        k = stripped.split("=", 1)[0].strip()
+        if k in mime_set:
+            if k not in written:
+                out.append(f"{k}={desktop_file}\\n")
+                written.add(k)
+            continue
+
+    if section == "[Removed Associations]" and "=" in stripped and not stripped.startswith("#"):
+        k, v = stripped.split("=", 1)
+        k = k.strip()
+        if k in mime_set:
+            kept = [x.strip() for x in v.split(";") if x.strip() and x.strip() != desktop_file]
+            if kept:
+                out.append(f"{k}=" + ";".join(kept) + ";\\n")
+            continue
+
+    out.append(line)
+
+if section == "[Default Applications]":
+    flush_missing_defaults()
+elif not has_default_section:
+    if out and not out[-1].endswith("\\n"):
+        out[-1] += "\\n"
+    if out and out[-1].strip() != "":
+        out.append("\\n")
+    out.append("[Default Applications]\\n")
+    flush_missing_defaults()
+
+fd, tmp = tempfile.mkstemp(prefix=".mimeapps-", dir=os.path.dirname(target))
+try:
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.writelines(out)
+    os.replace(tmp, target)
+finally:
+    if os.path.exists(tmp):
+        try: os.unlink(tmp)
+        except OSError: pass
+`,
+            item.desktopFile,
+            JSON.stringify(item.mimes)
+        ];
+        mimeSetProc.running = true;
+    }
+
+    Timer {
+        id: defaultAppsStatusClear
+        interval: 4500
+        onTriggered: root.defaultAppsStatus = ""
+    }
+
+    Process {
+        id: mimeSetProc
+        onExited: {
+            if (root._mimeSetQueue.length > 0) root._drainMimeSetQueue();
+            else root.refreshDefaultApps();
+        }
     }
 
     Process {
         id: mimeQueryProc
-        command: [
-            "sh", "-c",
-            "for pair in 'browser:x-scheme-handler/https' 'files:inode/directory' 'editor:text/plain' 'image:image/png' 'video:video/mp4' 'audio:audio/mpeg' 'pdf:application/pdf'; do " +
-            "  id=${pair%%:*}; m=${pair#*:}; " +
-            "  printf '%s=%s\\n' \"$id\" \"$(xdg-mime query default \"$m\" 2>/dev/null)\"; " +
-            "done"
-        ]
         stdout: StdioCollector {
             onStreamFinished: {
-                const map = {};
-                for (const line of text.split("\n")) {
-                    const eq = line.indexOf("=");
-                    if (eq <= 0) continue;
-                    map[line.slice(0, eq).trim()] = line.slice(eq + 1).trim();
-                }
-                root.defaultAppMap = map;
+                root.defaultAppsLoading = false;
+                try {
+                    const data = JSON.parse(text.trim());
+                    if (data && typeof data === "object") {
+                        if (data.defaults) root.defaultAppMap = data.defaults;
+                        if (data.coverage) root.defaultAppCoverage = data.coverage;
+                        if (data.handlers) root.roleHandlers = data.handlers;
+                        if (Array.isArray(data.catalog)) root.desktopAppsCatalog = data.catalog;
+                        if (data.meta) root.desktopMetaMap = data.meta;
+                    }
+                } catch (e) {}
             }
         }
+        onExited: root.defaultAppsLoading = false
     }
 
     // ---- XDG Autostart Entries ----
