@@ -1,4 +1,5 @@
 alias rm="trash"
+alias lg="lazygit"
 alias vim="nvim"
 alias openboard="openboard -lang hu"
 alias nixupd="nix flake update --flake ~/Nix; and nixrbd"
