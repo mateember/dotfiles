@@ -24,6 +24,7 @@ Item {
     readonly property int activeIndex: ids.indexOf(activeId)
     readonly property int cellSize: Theme.barHeight
     readonly property int circleSize: Math.min(Theme.workspaceCircle, Math.max(16, Theme.barHeight - 4))
+    readonly property int circleOffset: Math.round((cellSize - circleSize) / 2)
 
     implicitWidth: Math.max(cellSize, ids.length * cellSize)
     implicitHeight: cellSize
@@ -43,8 +44,8 @@ Item {
         height: root.circleSize
         radius: width / 2
         color: Theme.accent
-        y: Math.round((root.cellSize - height) / 2)
-        x: Math.round(Math.max(0, root.activeIndex) * root.cellSize + (root.cellSize - width) / 2)
+        y: root.circleOffset
+        x: Math.round(Math.max(0, root.activeIndex) * root.cellSize) + root.circleOffset
 
         Behavior on x {
             NumberAnimation {
@@ -73,7 +74,8 @@ Item {
 
                 Rectangle {
                     id: circle
-                    anchors.centerIn: parent
+                    x: root.circleOffset
+                    y: root.circleOffset
                     width: root.circleSize
                     height: width
                     radius: width / 2
@@ -84,30 +86,46 @@ Item {
                     Behavior on color { ColorAnimation { duration: Theme.animFast } }
                 }
 
-                // Center the digits' visible shape (not the text line box, whose ascent/descent
-                // pushed the number down and to one side inside the circle).
+                // Center the digits' visible shape inside the circle.
+                // QtRendering avoids FreeType integer hinting shifts at scale=1; vertical
+                // alignment uses a symmetric lining figure ("8") so adjacent workspaces
+                // share one baseline without 1px per-glyph tightBoundingRect rounding jumps.
                 StyledText {
                     id: number
-                    text: ws.modelData
-                    font.pixelSize: Theme.barFontSize - 1
+                    text: String(ws.modelData)
+                    readonly property bool multiDigit: text.length >= 2
+                    font.pixelSize: Math.max(10, Theme.barFontSize - (multiDigit ? 3 : 1))
                     font.weight: Font.Bold
+                    renderType: Text.QtRendering
+                    verticalAlignment: Text.AlignTop
                     color: ws.isActive ? Theme.fgOnAccent : Theme.text
                     Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
-                    // Optical adjustment for digits with asymmetrical visual weight.
-                    // "1" is nudged left so its vertical stem aligns with the circle's center.
-                    readonly property var opticalOffsets: ({
-                        "1": -1.5,
+                    // Proportional optical nudges (fraction of font.pixelSize) for digits with
+                    // asymmetrical visual weight or integer tightBoundingRect rounding bias.
+                    readonly property var opticalOffsetsX: ({
+                        "1": -0.075,
+                        "3": -0.055,
+                        "7": -0.03,
+                        "9": -0.035,
+                        "11": -0.075,
+                        "16": -0.03,
+                        "19": -0.04,
                     })
-                    readonly property real opticalShiftX: opticalOffsets[text] ?? 0
+                    readonly property real opticalShiftX: (opticalOffsetsX[text] ?? 0) * font.pixelSize
 
                     x: circle.x + (circle.width - metrics.tightBoundingRect.width) / 2 - metrics.tightBoundingRect.x + opticalShiftX
                     // tightBoundingRect.y is relative to the baseline (negative = above it)
-                    y: circle.y + (circle.height - metrics.tightBoundingRect.height) / 2 - (baselineOffset + metrics.tightBoundingRect.y)
+                    y: circle.y + (circle.height - refMetrics.tightBoundingRect.height) / 2 - (baselineOffset + refMetrics.tightBoundingRect.y)
                     TextMetrics {
                         id: metrics
                         font: number.font
                         text: number.text
+                    }
+                    TextMetrics {
+                        id: refMetrics
+                        font: number.font
+                        text: "8"
                     }
                 }
 

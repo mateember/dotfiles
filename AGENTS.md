@@ -91,7 +91,7 @@ dotfiles/
   - Always bind asynchronously populated service properties (`UPower`, `Networking`, `Bluetooth`) rather than reading once on startup.
   - Redirect stdin (`< /dev/null`) when invoking tools like `slurp` from Quickshell `Process` so they do not block on the open pipe.
 - **Notable implementation details**:
-  - [`Workspaces.qml`](file:///home/mate/dotfiles/config/quickshell/modules/Workspaces.qml) centers workspace digits using `TextMetrics.tightBoundingRect` with an `opticalOffsets` map (`"1": -1.5`) so `"1"` sits centered in the active amber circle.
+  - [`Workspaces.qml`](file:///home/mate/dotfiles/config/quickshell/modules/Workspaces.qml) centers workspace digits using `Text.QtRendering`, `TextMetrics.tightBoundingRect` (with `"8"` as a shared vertical lining-figure reference), slightly smaller sizing for 2-digit IDs, and a font-scaled `opticalOffsetsX` map.
   - [`ScrollStepper.qml`](file:///home/mate/dotfiles/config/quickshell/components/ScrollStepper.qml) accumulates high-frequency touchpad scroll deltas before stepping workspaces, volume, or brightness.
   - [`NightLight.qml`](file:///home/mate/dotfiles/config/quickshell/services/NightLight.qml) manages its time schedule against the wall clock in QML (instead of `hyprsunset`'s internal timers) so schedule transitions missed during suspend catch up on wake.
 
