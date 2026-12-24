@@ -52,37 +52,30 @@ Singleton {
                    + byte(ca.b + (cb.b - ca.b) * t);
     }
 
+    // Nearest GNOME/libadwaita accent name, by hue (RGB distance mapped muted tones wrongly,
+    // e.g. sand to pink).
     function _nearestGnomeAccent(hex: string): string {
         const c = Qt.color(_hex6(hex, "#ffad00"));
         const max = Math.max(c.r, c.g, c.b);
         const min = Math.min(c.r, c.g, c.b);
-        if (max - min < 0.08) return "slate";
-
-        const presets = [
-            { name: "blue",   r: 0.21, g: 0.52, b: 0.89 },
-            { name: "teal",   r: 0.13, g: 0.56, b: 0.64 },
-            { name: "green",  r: 0.23, g: 0.58, b: 0.29 },
-            { name: "yellow", r: 0.90, g: 0.65, b: 0.04 },
-            { name: "orange", r: 0.90, g: 0.38, b: 0.00 },
-            { name: "red",    r: 0.90, g: 0.18, b: 0.26 },
-            { name: "pink",   r: 0.84, g: 0.38, b: 0.60 },
-            { name: "purple", r: 0.57, g: 0.25, b: 0.67 },
-            { name: "slate",  r: 0.44, g: 0.49, b: 0.55 }
-        ];
-        let best = "orange";
-        let bestDist = 1e9;
-        for (let i = 0; i < presets.length; i++) {
-            const p = presets[i];
-            const dr = c.r - p.r;
-            const dg = c.g - p.g;
-            const db = c.b - p.b;
-            const d = dr * dr + dg * dg + db * db;
-            if (d < bestDist) {
-                bestDist = d;
-                best = p.name;
-            }
-        }
-        return best;
+        const d = max - min;
+        if (d < 0.08) return "slate";
+        let h;
+        if (max === c.r) h = 60 * (((c.g - c.b) / d) % 6);
+        else if (max === c.g) h = 60 * ((c.b - c.r) / d + 2);
+        else h = 60 * ((c.r - c.g) / d + 4);
+        if (h < 0) h += 360;
+        const l = (max + min) / 2;
+        const s = d / (1 - Math.abs(2 * l - 1));
+        if (s < 0.15) return "slate";
+        if (h < 15 || h >= 345) return "red";
+        if (h < 42) return "orange";
+        if (h < 68) return "yellow";
+        if (h < 160) return "green";
+        if (h < 195) return "teal";
+        if (h < 255) return "blue";
+        if (h < 290) return "purple";
+        return "pink";
     }
 
     function _gtkPointSize(cur): int {
