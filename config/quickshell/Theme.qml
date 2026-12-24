@@ -4,7 +4,8 @@ import QtQuick
 import Quickshell
 
 // Single source of truth for the shell's look.
-// Values are copied verbatim from ~/.config/cosmic/com.system76.CosmicTheme.Dark/v2/*
+// Defaults below are the original COSMIC Dark values; the live values (the "Glass"
+// profile by default) are applied by services/ThemeConfig.qml.
 // (RON colors are #RRGGBBAA; ron() converts them to Qt's #AARRGGBB).
 Singleton {
     id: root
@@ -16,6 +17,14 @@ Singleton {
     function alpha(c: color, a: real): color {
         return Qt.rgba(c.r, c.g, c.b, a);
     }
+    // Linear mix of two colors: t = 0 gives a, t = 1 gives b.
+    function mix(a: color, b: color, t: real): color {
+        return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, a.a + (b.a - a.a) * t);
+    }
+    function _luminance(c: color): real {
+        const lin = ch => ch <= 0.03928 ? ch / 12.92 : Math.pow((ch + 0.055) / 1.055, 2.4);
+        return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+    }
 
     // ---- accent (v2/accent) ----
     property color accent: ron("#FFAD00FF")
@@ -23,6 +32,12 @@ Singleton {
     property color accentPressed: ron("#8A610BFF")
     property color fgOnAccent: ron("#000000FF")
     readonly property color accentText: fgOnAccent
+    // Derived from the single accent input: tinted fills for "on" states, a hairline
+    // for focus/selection, and a lighter accent for text/icons drawn on accentSoft.
+    readonly property color accentSoft: alpha(accent, 0.16)
+    readonly property color accentSoftHover: alpha(accent, 0.24)
+    readonly property color accentLine: alpha(accent, 0.34)
+    readonly property color accentInk: mix(accent, _luminance(bg) > 0.4 ? "#000000" : "#FFFFFF", 0.30)
 
     // ---- background (v2/background) ----
     property color bg: ron("#1B1B1BFF")
@@ -64,6 +79,7 @@ Singleton {
     // ---- semantic (v2/destructive, v2/success, v2/warning) ----
     property color destructive: ron("#FFA09AFF")
     readonly property color danger: destructive
+    readonly property color fgOnDestructive: _luminance(destructive) > 0.36 ? "#000000" : "#FFFFFF"
     property color success: ron("#5EDB8CFF")
     property color warning: ron("#FFA37DFF")
     readonly property color surface0: Qt.rgba(surfaceTint.r, surfaceTint.g, surfaceTint.b, Math.min(1, 0.04 * surfaceStrength))
@@ -74,6 +90,10 @@ Singleton {
     readonly property color text: fgOnBg
     readonly property color textStrong: fgOnPrimary
     property color textDim: ron("#FFFFFFA6") // component.on_disabled
+    readonly property color textFaint: alpha(fgOnBg, 0.46)
+    // Fill for level sliders (volume, mic, brightness): near-white rather than accent.
+    readonly property color levelFill: alpha(fgOnPrimary, 0.88)
+    readonly property color onLevelFill: mix(bg, "#000000", 0.25)
 
     // v2/shade: rgba(0,0,0,0.32), used to dim the screen behind modal surfaces
     property color shade: Qt.rgba(0, 0, 0, 0.32)
@@ -128,6 +148,8 @@ Singleton {
     property int radiusM: 16
     property int radiusL: 32
     property int radiusXl: 160
+    // Bar dropdown popups sit between card (M) and panel (L) rounding.
+    readonly property int radiusPopup: Math.round((radiusM + radiusL) / 2)
 
     // ---- window gaps (v2/gaps = (0, 3)) ----
     property int gapInner: 3

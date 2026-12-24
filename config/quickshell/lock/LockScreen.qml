@@ -421,14 +421,15 @@ Scope {
         onExited: root.quitIfUnlocked()
     }
 
-    // Close bar popups, Quick Settings and the overview in the bar instance (default qs config),
-    // and pause desktop wallpaper animations/videos while the lock surface covers all outputs.
+    // Close bar popups, Quick Settings, overview, launcher, capture overlay, and Settings
+    // in the bar instance (default qs config), and pause desktop wallpaper animations/videos
+    // while the lock surface covers all outputs.
     Process {
         id: overlayCloseProc
         command: [
             "sh", "-c",
             "timeout 2 qs ipc call wallpaper setLocked true >/dev/null 2>&1; " +
-            "for t in bar quicksettings overview; do timeout 2 qs ipc call \"$t\" close >/dev/null 2>&1; done"
+            "for t in bar quicksettings overview launcher capture settings; do timeout 2 qs ipc call \"$t\" close >/dev/null 2>&1; done"
         ]
     }
 

@@ -7,15 +7,15 @@ Rectangle {
     id: root
 
     default property alias content: inner.data
-    property int padding: Theme.spaceXs
-    property int spacing: Theme.spaceXxs
+    property int padding: 4
+    property int spacing: 0
 
     Layout.fillWidth: true
     implicitHeight: inner.implicitHeight + 2 * padding
-    radius: Theme.radiusM
+    radius: 18
     color: Theme.component
     border.width: 1
-    border.color: Theme.divider
+    border.color: Theme.alpha(Theme.text, 0.07)
 
     ColumnLayout {
         id: inner

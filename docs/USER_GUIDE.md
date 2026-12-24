@@ -62,7 +62,7 @@ The shell is built with **Qt 6 / QML** via Quickshell and styled after **COSMIC 
 
 Invoke `IpcHandler` targets on the main shell with `qs ipc call <target> <method> [args]`:
 
-- **Bar popups**: `bar toggle <name>` / `bar openWindow <name>` / `bar back` / `bar close` (e.g. `volume`, `network`, `bluetooth`, `clipboard`, `weather`, `calendar`, `background`, `display`, `layout`, `media`, `battery`, `stats`, `nightlight`, `caffeine`, `storage`, `privacy`, `notifications`, `power`)
+- **Bar popups**: `bar toggle <name>` / `bar openWindow <name>` / `bar back` / `bar close` (e.g. `volume`, `network`, `bluetooth`, `clipboard`, `weather`, `calendar`, `background`, `display`, `layout`, `media`, `battery`, `stats`, `nightlight`, `caffeine`, `storage`, `privacy`, `notifications`)
 - **Overlays & panels**: `launcher toggle|emoji|shell|open|close`, `overview toggle|open|close`, `quicksettings toggle|open|close`, `capture toggle|open|recordMenu|close|shot <mode>|snip <mode>`
 - **Shortcut targets**: `clipboard toggle`, `notifications toggle`, `power toggle`, `picker color`
 - **System & appearance**: `wallpaper next|prev|togglePause|setMode <m>|setFolder <p>|setImage <p>|setScene <id>|setPalette <id>|setSolidColor <hex>|screenUrls`, `nightlight toggle|auto|on|off`, `powerprofile cycle|saver|balanced|performance|auto`, `kbd cycle|toggle|set <level>`, `workspaces focus <selector>`
@@ -87,19 +87,19 @@ qs -p ~/.config/quickshell/lock.qml ipc call lock <lock|lockForSleep|wakeFromSle
 | Keybind | Action | Description |
 |---|---|---|
 | `SUPER + Space` | **App Launcher** | Search apps, evaluate math (`=`), run commands (`>`), search emojis (`:`), or open shell applets (`!`). |
-| `SUPER + Tab` / `SUPER + W` | **Overview** | Niri-style workspace overview showing all active monitors side-by-side (or a centered stack on single monitor), with live previews, cross-monitor search filter, drag-and-drop reordering across monitors/workspaces/columns (including monitor headers and per-monitor new workspaces), keyboard navigation (`Alt+←/→` between monitors), and close/move controls. |
-| `SUPER + ,` (Comma) | **Quick Settings** | Control center dropdown with quick tiles, volume/brightness sliders, and media controls. |
-| `SUPER + N` | **Notification Center** | Notification history, Do Not Disturb toggle, and media playback card. |
+| `SUPER + Tab` / `SUPER + W` | **Overview** | One row of workspace thumbnails per monitor (with a dashed **New** tile), the selected workspace's windows as live previews below, and a filter field. Click a thumbnail to show it, click it again (or double-click / `Enter`) to go there. Drag a window onto a thumbnail to move it there, or within the previews to reorder columns, stack or swap. Keys: `←`/`→` windows, `↑`/`↓` workspaces, `Alt+↑`/`↓` monitors. |
+| `SUPER + ,` (Comma) | **Quick Settings** | Control center dropdown: battery header with capture/settings/power buttons, two pages of split tiles (swipe sideways, `←`/`→`, or click the dots), white volume/mic/brightness sliders (tap the icon to mute), and a compact media row. |
+| `SUPER + N` | **Notification Center** | Notification history grouped per app (swipe a row to dismiss), Do Not Disturb toggle, Clear all. |
 | `SUPER + .` (Period) | **Emoji Picker** | Opens the launcher directly in `:` emoji mode; Enter copies and pastes the emoji (`Shift + Enter` copies only). |
 | `SUPER + SHIFT + C` | **Clipboard History** | `cliphist` manager with search and image previews. |
 | `SUPER + SHIFT + P` | **Color Picker** | `hyprpicker` eyedropper; copies `#RRGGBB` hex to clipboard and shows an OSD preview. |
-| `SUPER + Print` | **Capture Studio** | Interactive screenshot and screen recording overlay. |
+| `SUPER + Print` | **Capture Studio** | One toolbar for screenshots and recording: Region / Window / Screen, color picker, after-shot action (Copy / Save / Annotate), delay and recording audio (click to cycle), camera to shoot (`Enter`), red dot to record (`V`) or stop. |
 | `SUPER + L` | **Lock Screen** | Locks the session via `loginctl lock-session`. |
-| `SUPER + CTRL + L` | **Power Menu** | Session controls: Lock, Suspend, Log out, Restart, Shut down (keyboard navigable). |
+| `SUPER + CTRL + L` | **Power Menu** | Full-screen session menu: Lock, Suspend, Log out, Restart, Shut down. `←`/`→` to move, `Enter` to run; Log out / Restart / Shut down need a second press or a press-and-hold. |
 | `SUPER + SHIFT + R` | **Restart Shell** | Restarts Quickshell and reloads Hyprland config. |
 | `SUPER + C` | Terminal | Launches `kitty`. |
 | `SUPER + E` | File Manager | Launches a new `nautilus` window (`nautilus --new-window`). |
-| `SUPER + B` | Web Browser | Launches `brave-origin`. |
+| `SUPER + B` | Web Browser | Launches `ardia`. |
 | `SUPER + SHIFT + F23` | Right Control | Sends `Control_R` via Hyprland `send_shortcut`. |
 
 ### Windows & Workspaces
@@ -153,9 +153,9 @@ Hyprland uses the built-in `scrolling` layout by default: windows open as column
 
 | Key / Event | Action |
 |---|---|
-| `Print` | Open COSMIC-style freeze & capture overlay in **Screen** mode (`qs ipc call capture snip output`). |
-| `ALT + Print` | Open COSMIC-style freeze & capture overlay in **Window** mode (click a window, then resize handles outward/inward or copy/save/annotate). |
-| `SHIFT + Print` | Open COSMIC-style freeze & capture overlay in **Rectangle** mode (draw and freely resize/move selection before copying/saving/annotating). |
+| `Print` | Open the freeze & capture overlay in **Screen** mode (`qs ipc call capture snip output`). |
+| `ALT + Print` | Open the freeze & capture overlay in **Window** mode (click a window, then resize handles outward/inward or copy/save/annotate). |
+| `SHIFT + Print` | Open the freeze & capture overlay in **Rectangle** mode (draw and freely resize/move selection before copying/saving/annotating). |
 | `CTRL + Print` | Quick screenshot focused output straight to clipboard (`grim`). |
 | `CTRL + SHIFT + Print` | Quick screenshot selected region straight to clipboard (`slurp` + `grim`). |
 | `XF86AudioRaiseVolume` / `LowerVolume` | Adjusts output volume by ±5% (capped at 150%) + OSD toast. |
@@ -177,7 +177,7 @@ The top panel ([`Bar.qml`](file:///home/mate/dotfiles/config/quickshell/bar/Bar.
 |---|---|---|---|
 | **Workspaces** | Focus workspace | Right/Middle: Toggle Overview. Scroll: cycle workspaces | Shows active workspaces per monitor with optically centered digits. |
 | **Clipboard** | Open clipboard history | Middle: Pause/resume history | Search `cliphist` text/image entries, pin favorites (preserved across Wipe), pause history, and auto-skip password managers (Bitwarden/KeePassXC). |
-| **Night Light** | Open Night Light menu | Right/Middle: Toggle on/off | Warmth slider (`2500–6000 K`) and automatic schedule (`20:00–08:30`) via `hyprsunset`. |
+| **Night Light** | Open Night Light menu | Right/Middle: Toggle on/off | Warmth slider (`2500–6000 K`, edits scheduled warmth when in Automatic mode) and automatic schedule (`20:00–08:30`) via `hyprsunset`. |
 | **Caffeine** | Toggle keep-awake on/off | Right/Middle: Preset timer menu | Wayland `IdleInhibitor` with `Indefinitely`, `15m`, `30m`, `1h`, `2h`, `4h` timers and countdown. |
 | **System Stats (Minimon)** | Open sensor popup | Right/Middle: Open system monitor | Live sparklines/rings/values for CPU, CPU Temp, Memory, Network, Disk, and Intel Arc GPU. |
 | **Weather** | Open modular forecast | Right: Weather settings. Middle: Refresh forecast | Current summary, 12h/24h hourly timeline, configurable detail tiles, 3–10 day forecast, location search/IP auto-locate, and unit settings (HungaroMet 10-min stations + Open-Meteo hybrid, or Open-Meteo exclusively). |
@@ -195,9 +195,9 @@ The top panel ([`Bar.qml`](file:///home/mate/dotfiles/config/quickshell/bar/Bar.
 | **Bluetooth** | Open Bluetooth menu | Middle: Toggle Bluetooth | Paired devices (with battery % and 2-click right-click forget) plus collapsible scan list. |
 | **Network & VPN** | Open network menu | — | Ethernet status, NetworkManager VPN/WireGuard manager (with inline password prompt), and Wi-Fi list. |
 | **Battery** | Open battery menu | — | Charge/health status, IdeaPad conservation mode toggle (`80%` ↔ `100%` charge limit), TLP power mode selector (`Power Saver` / `Balanced` / `Performance`) with `Auto` reset pill, `60/120 Hz` toggle, and session-only blur toggle. |
-| **Notifications** | Open notification center | Middle: Toggle Do Not Disturb | App-grouped expandable notification stacks, inline reply (`inline-reply`), swipe-to-dismiss toasts with countdown bar, Smart Auto-DND, and media card. |
+| **Notifications** | Open notification center | Middle: Toggle Do Not Disturb | App-grouped expandable notification stacks, inline reply (`inline-reply`), top-center toasts with Reply / action pills, swipe-to-dismiss with countdown line, and Smart Auto-DND. |
 | **Quick Settings** | Open Quick Settings | — | Equivalent to `SUPER + ,`. |
-| **Power Menu** | Open power menu | — | Equivalent to `SUPER + CTRL + L` (two-click confirm for Log out / Restart / Shut down). |
+| **Power Menu** | Open power menu | — | Equivalent to `SUPER + CTRL + L` (press twice or hold to confirm Log out / Restart / Shut down). |
 
 ---
 
@@ -207,8 +207,8 @@ The top panel ([`Bar.qml`](file:///home/mate/dotfiles/config/quickshell/bar/Bar.
   - **Network & VPN**: Wi-Fi scan/connect/inline PSK, Hidden SSID join, Saved Networks (auto-connect & forget), live IP/Gateway/DNS/MAC details, Ethernet, NetworkManager VPN/WireGuard, and **Tailscale** exit-node switcher.
   - **Bluetooth**: Adapter toggle & discoverable mode, paired devices (connect/trust/battery/forget), live scanner.
   - **Phone & Continuity**: KDE Connect paired phones (battery, Ring Phone, Send Clipboard, Send File, Ping, Pair/Unpair).
-  - **Appearance & Theme**: Profiles, Colors, Surfaces/Opacity (with live Toast/Notification test), Shape, Typography, **Match Wallpaper Accent** (native QML `Canvas` color sampling), and **Full Desktop Theme Sync** (Hyprland borders/rounding, GTK3 & GTK4/libadwaita `gtk.css` + `settings.ini` + `gsettings` palette/fonts/accent, and Qt6/Qt5/KDE/Kvantum via `make-cosmic-shell-theme.py`).
-  - **Displays & Night Light**: Interactive drag-and-snap **Monitor Arrangement** canvas with Extend/Mirror presets and 15-second auto-revert confirmation, per-monitor Resolution/Hz/Scale/VRR/Orientation, internal & DDC/CI brightness, keyboard backlight, editable Night Light schedule, and **Sunshine** headless `REMOTE` display toggle.
+  - **Appearance & Theme**: a **Style** tab for everyday changes (Glass / COSMIC Dark / COSMIC Light / Custom theme cards, accent swatches, match wallpaper, panel opacity, Sharp / Soft / Round corners, sync to apps), then Profiles, Colors, Surfaces/Opacity (with live Toast/Notification test), Shape, Typography, **Match Wallpaper Accent** (native QML `Canvas` color sampling), and **Full Desktop Theme Sync** (Hyprland borders/rounding, GTK3 & GTK4/libadwaita `gtk.css` + `settings.ini` + `gsettings` palette/fonts/accent, and Qt6/Qt5/KDE/Kvantum via `make-cosmic-shell-theme.py`).
+  - **Displays & Night Light**: Interactive drag-and-snap **Monitor Arrangement** canvas with Extend/Mirror presets and 15-second auto-revert confirmation, per-monitor Resolution/Hz/Scale/VRR/Orientation, internal & DDC/CI brightness, keyboard backlight, editable Night Light schedule/temperature/gamma, and **Sunshine** headless `REMOTE` display toggle.
   - **Sound & Feedback**: PipeWire output/input selectors, over-amplification cap, per-app mixer, speaker test, and optional **UI Sound Cues** (`pw-play`).
   - **Power & Battery**: Battery health/wattage, TLP mode + Auto, **Lenovo IdeaPad Conservation Mode**, Caffeine timers, and 60/120 Hz + blur toggles.
   - **Desktop & Windowing** + **Input & Keybindings**: Hyprland layout, gaps, borders, rounding, blur, animations, touchpad/mouse tuning, multi-layout keyboard switcher (`HU`/`US`/etc. + Caps/Num Lock & layout OSD), and live searchable **Keybindings Reference** (persisted safely to `~/.local/state/quickshell/hypr-overrides.lua`).
@@ -227,7 +227,7 @@ The top panel ([`Bar.qml`](file:///home/mate/dotfiles/config/quickshell/bar/Bar.
   - `:name` (or `SUPER + .`): searches Unicode emojis; Enter copies and pastes via Hyprland `send_shortcut` (`Ctrl+Shift+V` in terminals, `Ctrl+V` elsewhere), `Shift + Enter` copies only.
   - `!name` (also `/name`, `@name`): launches Quickshell panels and tools as centered floating windows (`!bar`, `!background`, `!opacity`, `!theme`, `!overview`, `!capture`, `!record`, `!lock`, `!wallpaper`, `!colorpicker`, `!power`, etc.).
 - **Capture Studio** (`SUPER + Print`): Region, window, full-screen, and color picker screenshots (`Copy`, `Save & Copy` to `~/Pictures/Screenshots/`, or `Annotate` with `satty` / `swappy` fallback, with `0s`/`3s`/`5s` delay), plus screen recording (`wf-recorder` / `wl-screenrec` to `~/Videos/Recordings/` with optional system or mic audio).
-- **Lock Screen** (`SUPER + L` or idle timeout): Runs in an isolated Quickshell process (`lock.qml` via `lock.sh`). Runs password (`qs-lock`) and Howdy IR (`qs-lock-face`) PAM checks in parallel so typing a password unlocks immediately even while Howdy is scanning, automatically hides face UI when Howdy/face models are absent (or toggled off in Settings → Lock Screen), avoids pre-suspend Howdy unlocks via `lockForSleep`, shows privacy-safe glanceability pills (upcoming event *time only* without event titles, unread notification *count only*, compact weather chip, Caps Lock & keyboard layout badges), pause-only MPRIS media controls, and Suspend / Reboot / Shut Down actions.
+- **Lock Screen** (`SUPER + L` or idle timeout): Runs in an isolated Quickshell process (`lock.qml` via `lock.sh`). Runs password (`qs-lock`) and Howdy IR (`qs-lock-face`) PAM checks in parallel so typing a password unlocks immediately even while Howdy is scanning, automatically hides face UI when Howdy/face models are absent (or toggled off in Settings → Lock Screen), avoids pre-suspend Howdy unlocks via `lockForSleep`, shows one privacy-safe glance line under the date (weather, upcoming event *time only* without titles, unread notification *count only*), Caps Lock / keyboard layout / battery top right, pause-only media controls bottom left, and Suspend / Restart / Shut down icons bottom right (press Restart / Shut down twice).
 - **Background & Wallpaper Engine** ([`BackgroundModule.qml`](file:///home/mate/dotfiles/config/quickshell/modules/BackgroundModule.qml), `!background`): Switch cleanly between **Folder** slideshows (custom/recent folders, random vs sequential, configurable interval or manual, subfolders toggle, per-monitor vs synced, virtualized thumbnail browser, Bing fetch trigger), **Single Image** (built-in folder gallery or native `zenity` file picker supporting JPG, PNG, APNG, WebP, SVG, and GIF with recent strip), **Animated** (runs automatically on AC power whenever not in **Power Saver**, or on battery when explicitly overridden via **Performance** mode — auto-switches to your fallback static mode on battery/Power Saver and restores Animated on AC/Balanced or Performance; includes 5 GPU fragment shaders synced to Hyprland's live monitor refresh rate — *Aurora Silk*, *Ambient Orbs*, *Starfield*, *Silk Waves*, *Velvet Flow* — with palettes/eyedropper/speed/intensity, or **Video / GIF / APNG** loops supporting native full-framerate & full-resolution `.mp4`/`.webm`/`.mkv`/`.mov` videos, `.apng` / animated `.png`, and animated `.webp` up to Hyprland's live refresh rate such as 120 fps when wrapped with `qt6.qtmultimedia` + `qt6.qtimageformats` per [`NIXOS_NOTES.md`](file:///home/mate/dotfiles/docs/NIXOS_NOTES.md), falling back to `ffmpeg` animated WebP at Hyprland's refresh rate or GIF capped at 50 fps otherwise; auto-pauses on fullscreen), and **Solid** backdrops (swatches, hex/`hyprpicker` eyedropper, vignette). Shared **Effects** (and the header ❄️ quick-toggle) include fit mode (`Fill`/`Fit`/`Stretch`/`Center`), crossfade speed, dim, blur, subtle Ken Burns pan/zoom, and a GPU **Snow** atmospheric overlay shader (density & fall speed, synced to Hyprland refresh rate, paused on fullscreen, and gated by the same AC/Power Saver/Performance policy), persisted in `wallpaper-config.json` and mirrored (blurred) onto the lock screen.
 
 ---

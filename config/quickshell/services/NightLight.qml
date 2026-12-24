@@ -33,29 +33,46 @@ Singleton {
 
     function setScheduleTemperature(k: int) {
         root.scheduleTemperature = Math.max(minTemperature, Math.min(maxTemperature, Math.round(k / 100) * 100));
-        saveSchedule();
+        scheduleSaveConfig();
     }
 
     function setScheduleGamma(g: int) {
         root.scheduleGamma = Math.max(50, Math.min(100, Math.round(g)));
-        saveSchedule();
+        scheduleSaveConfig();
     }
 
-    function saveSchedule() {
-        nlStore.saveNow({
+    function _configPayload(): var {
+        return {
+            mode: root.mode,
+            temperature: root.temperature,
             warmFrom: root.warmFrom,
             warmUntil: root.warmUntil,
             scheduleTemperature: root.scheduleTemperature,
             scheduleGamma: root.scheduleGamma
-        });
+        };
+    }
+
+    function saveSchedule() {
+        nlStore.saveNow(_configPayload());
+    }
+
+    function scheduleSaveConfig() {
+        nlStore.scheduleSave(_configPayload());
     }
 
     JsonStore {
         id: nlStore
         path: Quickshell.statePath("nightlight-config.json")
+        debounceMs: 150
         onLoaded: {
             const d = nlStore.json();
             if (!d || typeof d !== "object") return;
+            if (d.mode === "auto" || d.mode === "on" || d.mode === "off")
+                persist.mode = d.mode;
+            if (d.temperature !== undefined) {
+                const t = Number(d.temperature);
+                if (!isNaN(t)) persist.temperature = Math.max(root.minTemperature, Math.min(root.maxTemperature, Math.round(t / 100) * 100));
+            }
             const re = /^([01]?\d|2[0-3]):([0-5]\d)$/;
             if (d.warmFrom && re.test(String(d.warmFrom))) root.warmFrom = String(d.warmFrom);
             if (d.warmUntil && re.test(String(d.warmUntil))) root.warmUntil = String(d.warmUntil);
@@ -93,13 +110,15 @@ Singleton {
 
     Timer {
         id: applyCoalesce
-        interval: 25
+        interval: 40
         repeat: false
         onTriggered: root.apply()
     }
 
     function setMode(m: string) {
+        if (m !== "auto" && m !== "on" && m !== "off") return;
         persist.mode = m;
+        saveSchedule();
     }
     function toggle() {
         // Toggling from "auto" goes to the opposite of what the schedule does right now.
@@ -107,7 +126,8 @@ Singleton {
     }
     function setTemperature(k: int) {
         persist.temperature = Math.max(minTemperature, Math.min(maxTemperature, Math.round(k / 100) * 100));
-        if (root.mode !== "on") persist.mode = "on";
+        if (root.mode === "off") persist.mode = "on";
+        scheduleSaveConfig();
     }
 
     function minutesOf(hhmm: string): int {
@@ -125,9 +145,9 @@ Singleton {
     function apply() {
         root.lastApplyMs = Date.now();
         // `identity` alone leaves the reported temperature at the old value, so set 6000 first.
-        const t = root.targetTemperature >= 6000 ? "hyprctl hyprsunset temperature 6000 >/dev/null; hyprctl hyprsunset identity"
-                                                 : `hyprctl hyprsunset temperature ${root.targetTemperature}`;
-        Quickshell.execDetached(["sh", "-c", `${t} >/dev/null; hyprctl hyprsunset gamma ${root.targetGamma} >/dev/null`]);
+        const t = root.targetTemperature >= 6000 ? "timeout 3 hyprctl hyprsunset temperature 6000 >/dev/null; timeout 3 hyprctl hyprsunset identity"
+                                                 : `timeout 3 hyprctl hyprsunset temperature ${root.targetTemperature}`;
+        Quickshell.execDetached(["sh", "-c", `${t} >/dev/null; timeout 3 hyprctl hyprsunset gamma ${root.targetGamma} >/dev/null`]);
         refreshTimer.restart();
     }
 

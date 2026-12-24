@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs
 
 // Removable USB / SD drive detection, automounting, and safe ejection via udisksctl.
 Singleton {
@@ -19,6 +20,28 @@ Singleton {
 
     function refresh() {
         if (!scanProc.running) scanProc.running = true;
+    }
+
+    function setAutoMount(v: bool) {
+        if (root.autoMount === v) return;
+        root.autoMount = v;
+        store.saveNow({ autoMount: root.autoMount });
+    }
+
+    Process {
+        running: !Config.passiveMode
+        command: ["mkdir", "-p", Config.sharedStateDir]
+    }
+
+    JsonStore {
+        id: store
+        path: Config.sharedStatePath("storage-config.json")
+        passiveMode: Config.passiveMode
+        onLoaded: {
+            const d = store.json();
+            if (d && typeof d === "object" && d.autoMount !== undefined)
+                root.autoMount = Boolean(d.autoMount);
+        }
     }
 
     function mount(path: string, notify: bool) {

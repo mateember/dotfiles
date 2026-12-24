@@ -439,12 +439,12 @@ ColumnLayout {
                                 id: confirmDelRow
                                 anchors.centerIn: parent
                                 spacing: 4
-                                Icon { icon: "delete"; size: 15; color: "#000000" }
+                                Icon { icon: "delete"; size: 15; color: Theme.fgOnDestructive }
                                 StyledText {
                                     text: "Delete?"
                                     font.pixelSize: Theme.fontSizeSmall
                                     font.weight: Font.DemiBold
-                                    color: "#000000"
+                                    color: Theme.fgOnDestructive
                                 }
                             }
 
@@ -672,7 +672,7 @@ ColumnLayout {
                     text: root.resetArmed ? "Click again to reset" : "Reset to Default"
                     font.pixelSize: Theme.fontSizeSmall
                     font.weight: root.resetArmed ? Font.DemiBold : Font.Normal
-                    color: root.resetArmed ? "#000000" : Theme.text
+                    color: root.resetArmed ? Theme.fgOnDestructive : Theme.text
                 }
 
                 MouseArea {

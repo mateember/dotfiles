@@ -654,9 +654,21 @@ for d in data_dirs:
         }
 
 cfg_home = os.path.expanduser(os.environ.get("XDG_CONFIG_HOME") or "~/.config")
-mimeapps_path = os.path.join(cfg_home, "mimeapps.list")
+desktop_env = os.environ.get("XDG_CURRENT_DESKTOP") or ""
+desktops = []
+for raw_d in desktop_env.split(":"):
+    d = raw_d.strip().lower()
+    if d and "/" not in d and os.sep not in d and d not in desktops:
+        desktops.append(d)
+
+mimeapps_candidates = [os.path.join(cfg_home, f"{d}-mimeapps.list") for d in desktops]
+mimeapps_candidates.append(os.path.join(cfg_home, "mimeapps.list"))
+
 user_defaults = {}
-if os.path.isfile(mimeapps_path):
+for mimeapps_path in mimeapps_candidates:
+    if not os.path.isfile(mimeapps_path):
+        continue
+    file_defaults = {}
     in_def = False
     try:
         with open(mimeapps_path, "r", encoding="utf-8", errors="replace") as f:
@@ -671,9 +683,11 @@ if os.path.isfile(mimeapps_path):
                     k, v = line.split("=", 1)
                     vals = [x.strip() for x in v.split(";") if x.strip()]
                     if vals:
-                        user_defaults[k.strip()] = vals[0]
+                        file_defaults[k.strip()] = vals[0]
     except OSError:
-        pass
+        continue
+    for k, v in file_defaults.items():
+        user_defaults.setdefault(k, v)
 
 has_gio = shutil.which("gio") is not None
 env_c = dict(os.environ)
@@ -818,87 +832,112 @@ import json, os, sys, tempfile
 desktop_file = sys.argv[1]
 mimes = json.loads(sys.argv[2])
 cfg_home = os.path.expanduser(os.environ.get("XDG_CONFIG_HOME") or "~/.config")
-target = os.path.join(cfg_home, "mimeapps.list")
-if os.path.islink(target):
-    target = os.path.realpath(target)
-os.makedirs(os.path.dirname(target), exist_ok=True)
-
-lines = []
-if os.path.isfile(target):
-    with open(target, "r", encoding="utf-8", errors="replace") as f:
-        lines = f.read().splitlines(True)
-
 mime_set = set(mimes)
-written = set()
-out = []
-section = ""
-has_default_section = False
 
-def flush_missing_defaults(preserve_blank=False):
-    trailing_blanks = []
-    while out and out[-1].strip() == "":
-        trailing_blanks.append(out.pop())
-    if out and not out[-1].endswith("\\n"):
-        out[-1] += "\\n"
-    for m in mimes:
-        if m not in written:
-            out.append(f"{m}={desktop_file}\\n")
-            written.add(m)
-    if preserve_blank:
-        if trailing_blanks:
-            out.extend(reversed(trailing_blanks))
-        else:
-            out.append("\\n")
+def atomic_write(path, out_lines):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".mimeapps-", dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.writelines(out_lines)
+        os.replace(tmp, path)
+    finally:
+        if os.path.exists(tmp):
+            try: os.unlink(tmp)
+            except OSError: pass
 
-for line in lines:
-    stripped = line.strip()
-    if stripped.startswith("[") and stripped.endswith("]"):
-        if section == "[Default Applications]":
-            flush_missing_defaults(preserve_blank=True)
-        section = stripped
-        if section == "[Default Applications]":
-            has_default_section = True
+def update_mimeapps_file(path, add_missing=True):
+    if os.path.islink(path):
+        path = os.path.realpath(path)
+    if not add_missing and not os.path.isfile(path):
+        return
+    lines = []
+    if os.path.isfile(path):
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines(True)
+
+    written = set()
+    out = []
+    section = ""
+    has_default_section = False
+
+    def flush_missing_defaults(preserve_blank=False):
+        if not add_missing:
+            return
+        trailing_blanks = []
+        while out and out[-1].strip() == "":
+            trailing_blanks.append(out.pop())
+        if out and not out[-1].endswith("\\n"):
+            out[-1] += "\\n"
+        for m in mimes:
+            if m not in written:
+                out.append(f"{m}={desktop_file}\\n")
+                written.add(m)
+        if preserve_blank:
+            if trailing_blanks:
+                out.extend(reversed(trailing_blanks))
+            else:
+                out.append("\\n")
+
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            if section == "[Default Applications]":
+                flush_missing_defaults(preserve_blank=True)
+            section = stripped
+            if section == "[Default Applications]":
+                has_default_section = True
+            out.append(line)
+            continue
+
+        if section == "[Default Applications]" and "=" in stripped and not stripped.startswith("#"):
+            k = stripped.split("=", 1)[0].strip()
+            if k in mime_set:
+                if k not in written:
+                    out.append(f"{k}={desktop_file}\\n")
+                    written.add(k)
+                continue
+
+        if section == "[Removed Associations]" and "=" in stripped and not stripped.startswith("#"):
+            k, v = stripped.split("=", 1)
+            k = k.strip()
+            if k in mime_set:
+                kept = [x.strip() for x in v.split(";") if x.strip() and x.strip() != desktop_file]
+                if kept:
+                    out.append(f"{k}=" + ";".join(kept) + ";\\n")
+                continue
+
         out.append(line)
+
+    if section == "[Default Applications]":
+        flush_missing_defaults()
+    elif add_missing and not has_default_section:
+        if out and not out[-1].endswith("\\n"):
+            out[-1] += "\\n"
+        if out and out[-1].strip() != "":
+            out.append("\\n")
+        out.append("[Default Applications]\\n")
+        flush_missing_defaults()
+
+    if not add_missing and out == lines:
+        return
+    atomic_write(path, out)
+
+update_mimeapps_file(os.path.join(cfg_home, "mimeapps.list"), add_missing=True)
+
+desktop_env = os.environ.get("XDG_CURRENT_DESKTOP") or ""
+seen_desktops = set()
+for raw_d in desktop_env.split(":"):
+    d = raw_d.strip().lower()
+    if not d or "/" in d or os.sep in d or d in seen_desktops:
         continue
-
-    if section == "[Default Applications]" and "=" in stripped and not stripped.startswith("#"):
-        k = stripped.split("=", 1)[0].strip()
-        if k in mime_set:
-            if k not in written:
-                out.append(f"{k}={desktop_file}\\n")
-                written.add(k)
-            continue
-
-    if section == "[Removed Associations]" and "=" in stripped and not stripped.startswith("#"):
-        k, v = stripped.split("=", 1)
-        k = k.strip()
-        if k in mime_set:
-            kept = [x.strip() for x in v.split(";") if x.strip() and x.strip() != desktop_file]
-            if kept:
-                out.append(f"{k}=" + ";".join(kept) + ";\\n")
-            continue
-
-    out.append(line)
-
-if section == "[Default Applications]":
-    flush_missing_defaults()
-elif not has_default_section:
-    if out and not out[-1].endswith("\\n"):
-        out[-1] += "\\n"
-    if out and out[-1].strip() != "":
-        out.append("\\n")
-    out.append("[Default Applications]\\n")
-    flush_missing_defaults()
-
-fd, tmp = tempfile.mkstemp(prefix=".mimeapps-", dir=os.path.dirname(target))
-try:
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        f.writelines(out)
-    os.replace(tmp, target)
-finally:
-    if os.path.exists(tmp):
-        try: os.unlink(tmp)
-        except OSError: pass
+    seen_desktops.add(d)
+    dt_path = os.path.join(cfg_home, f"{d}-mimeapps.list")
+    if os.path.isfile(dt_path):
+        try:
+            update_mimeapps_file(dt_path, add_missing=False)
+        except OSError:
+            pass
 `,
             item.desktopFile,
             JSON.stringify(item.mimes)

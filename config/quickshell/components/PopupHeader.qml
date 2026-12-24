@@ -25,7 +25,8 @@ RowLayout {
     default property alias trailing: trail.data
 
     Layout.fillWidth: true
-    spacing: Theme.spaceXs
+    Layout.minimumHeight: 36
+    spacing: Theme.spaceXxs
 
     IconButton {
         visible: root.showBack
@@ -42,8 +43,9 @@ RowLayout {
 
     StyledText {
         Layout.fillWidth: true
+        Layout.leftMargin: root.showBack ? 0 : 8
         text: root.title
-        font.pixelSize: Theme.fontSizeLarge
+        font.pixelSize: 15
         font.weight: Font.DemiBold
         elide: Text.ElideRight
     }

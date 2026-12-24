@@ -1,10 +1,12 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell.Widgets
 import qs
 
-// Quick settings tile (COSMIC style): icon + title + status line, amber when on.
-// Click toggles (clicked); the chevron (when `detail` is true) opens the full menu (detailClicked).
-Rectangle {
+// Quick settings tile: icon + title + status line, solid accent when on.
+// The main area toggles (clicked); with `detail`, a separate 38px strip on the right
+// opens the item's full menu (detailClicked).
+ClippingRectangle {
     id: root
 
     property string icon: ""
@@ -21,74 +23,102 @@ Rectangle {
     implicitHeight: 56
     radius: Theme.radiusM
     opacity: enabled ? 1 : 0.45
-    color: checked ? (mainMouse.containsMouse ? Theme.accentHover : Theme.accent)
-                   : (mainMouse.containsMouse ? Theme.componentHover : Theme.component)
+    color: checked ? Theme.accent : Theme.component
     Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
     readonly property color fg: checked ? Theme.fgOnAccent : Theme.text
+    readonly property color fgSoft: checked ? Theme.alpha(Theme.fgOnAccent, 0.68) : Theme.textFaint
+    readonly property color hoverTint: checked ? Theme.alpha(Theme.fgOnAccent, mainMouse.pressed ? 0.14 : 0.08)
+                                               : Theme.alpha(Theme.text, mainMouse.pressed ? 0.10 : 0.06)
 
-    MouseArea {
-        id: mainMouse
-        anchors.fill: parent
-        enabled: root.enabled
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: root.clicked()
+    // Main (toggle) area
+    Rectangle {
+        id: mainArea
+        anchors.left: parent.left
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        anchors.right: root.detail ? detailArea.left : parent.right
+        color: mainMouse.containsMouse ? root.hoverTint : "transparent"
+        Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+        MouseArea {
+            id: mainMouse
+            anchors.fill: parent
+            enabled: root.enabled
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.clicked()
+        }
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 14
+            anchors.rightMargin: Theme.spaceXxs
+            spacing: 10
+
+            Icon {
+                icon: root.icon
+                filled: root.checked
+                size: 21
+                color: root.fg
+            }
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 1
+                StyledText {
+                    Layout.fillWidth: true
+                    text: root.title
+                    color: root.fg
+                    font.pixelSize: 14
+                    font.weight: Font.Medium
+                    elide: Text.ElideRight
+                }
+                StyledText {
+                    Layout.fillWidth: true
+                    visible: text !== ""
+                    text: root.subtitle
+                    color: root.fgSoft
+                    font.pixelSize: 12
+                    elide: Text.ElideRight
+                }
+            }
+        }
     }
 
-    RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: Theme.spaceXs
-        anchors.rightMargin: Theme.spaceXxs
-        spacing: Theme.spaceXs
+    // Detail strip
+    Rectangle {
+        id: detailArea
+        visible: root.detail
+        width: 38
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        color: detailMouse.containsMouse
+               ? (root.checked ? Theme.alpha(Theme.fgOnAccent, detailMouse.pressed ? 0.14 : 0.08)
+                               : Theme.alpha(Theme.text, detailMouse.pressed ? 0.10 : 0.06))
+               : "transparent"
+        Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
-        Icon {
-            icon: root.icon
-            filled: root.checked
-            size: 22
-            color: root.fg
-        }
-        ColumnLayout {
-            Layout.fillWidth: true
-            spacing: 0
-            StyledText {
-                Layout.fillWidth: true
-                text: root.title
-                color: root.fg
-                font.weight: Font.DemiBold
-                elide: Text.ElideRight
-            }
-            StyledText {
-                Layout.fillWidth: true
-                visible: text !== ""
-                text: root.subtitle
-                color: root.fg
-                opacity: 0.75
-                font.pixelSize: Theme.fontSizeSmall
-                elide: Text.ElideRight
-            }
-        }
         Rectangle {
-            visible: root.detail
-            implicitWidth: 28
-            implicitHeight: 28
-            radius: 14
-            color: detailMouse.containsMouse ? Qt.rgba(0, 0, 0, root.checked ? 0.15 : 0) : "transparent"
-            border.width: detailMouse.containsMouse && !root.checked ? 1 : 0
-            border.color: Theme.componentDivider
-            Icon {
-                anchors.centerIn: parent
-                icon: "chevron_right"
-                size: 18
-                color: root.fg
-            }
-            MouseArea {
-                id: detailMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.detailClicked()
-            }
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            width: 1
+            height: parent.height
+            color: root.checked ? Theme.alpha(Theme.fgOnAccent, 0.14) : Theme.alpha(Theme.text, 0.06)
+        }
+        Icon {
+            anchors.centerIn: parent
+            icon: "chevron_right"
+            size: 19
+            color: root.checked ? Theme.alpha(Theme.fgOnAccent, 0.72) : Theme.textFaint
+        }
+        MouseArea {
+            id: detailMouse
+            anchors.fill: parent
+            enabled: root.enabled
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.detailClicked()
         }
     }
 }

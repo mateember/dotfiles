@@ -62,11 +62,21 @@ Scope {
                 for (const cat of SettingsState.categories) {
                     const items = list.filter(p => p.category === cat.id);
                     if (items.length === 0) continue;
-                    out.push({ kind: "header", label: cat.label });
+                    if (out.length > 0) out.push({ kind: "header", label: cat.label });
                     for (const p of items) out.push({ kind: "page", page: p });
                 }
                 return out;
             }
+
+            // Muted color behind each page's sidebar icon.
+            readonly property var pageColors: ({
+                network: "#3F78BF", bluetooth: "#4A63B8", phone: "#3E8F5A",
+                appearance: "#7461BF", background: "#B86A36", panel: "#56627A",
+                displays: "#3A84B8", sound: "#B5485A", power: "#3E8F5A",
+                desktop: "#5960BF", input: "#56627A", notifications: "#9356A8",
+                weather: "#3A8CA6", apps: "#A9763A", lock: "#A9833A", about: "#56627A"
+            })
+            function pageColor(id: string): color { return win.pageColors[id] ?? "#56627A"; }
 
             function selectPageAndCloseDrawer(id: string) {
                 SettingsState.selectPage(id, "");
@@ -117,7 +127,8 @@ Scope {
             Rectangle {
                 id: rootFrame
                 anchors.fill: parent
-                color: Theme.bg
+                // Translucent like the shell panels; Hyprland blurs the window behind it.
+                color: Theme.alpha(Theme.bg, Math.max(0.74, Theme.widgetsOpacity))
                 focus: true
 
                 Component.onCompleted: rootFrame.forceActiveFocus()
@@ -146,11 +157,17 @@ Scope {
                         contentFlick.contentY = 0;
                         e.accepted = true;
                     } else if (e.key === Qt.Key_Escape) {
-                        if (SettingsState.searchQuery !== "") {
-                            SettingsState.searchQuery = "";
-                            searchBox.text = "";
+                        const focused = win.activeFocusItem;
+                        if (focused && typeof focused.cursorPosition === "number" && typeof focused.text === "string") {
+                            focused.focus = false;
+                            rootFrame.forceActiveFocus();
                         } else if (win.drawerOpen) {
                             win.drawerOpen = false;
+                        } else if (SettingsState.searchQuery !== "") {
+                            SettingsState.searchQuery = "";
+                            searchBox.text = "";
+                        } else if (pageLoader.item && typeof pageLoader.item.handleBack === "function" && pageLoader.item.handleBack()) {
+                            rootFrame.forceActiveFocus();
                         } else {
                             SettingsState.close();
                         }
@@ -162,7 +179,7 @@ Scope {
                 Rectangle {
                     id: sidebar
                     z: win.compactMode ? 20 : 1
-                    width: win.compactMode ? Math.min(286, parent.width - 48) : 254
+                    width: win.compactMode ? Math.min(286, parent.width - 48) : 236
                     anchors {
                         top: parent.top
                         bottom: parent.bottom
@@ -170,34 +187,27 @@ Scope {
                     x: win.compactMode ? (win.drawerOpen ? 0 : -width - 4) : 0
                     Behavior on x { NumberAnimation { duration: Theme.animNormal; easing.type: Easing.OutCubic } }
 
-                    color: Theme.primary
+                    color: win.compactMode ? Theme.alpha(Theme.bg, 0.97) : Qt.rgba(0, 0, 0, 0.18)
 
                     ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: Theme.spaceXs
-                        spacing: Theme.spaceXxs
+                        anchors.topMargin: 14
+                        anchors.bottomMargin: 14
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
+                        spacing: 10
 
-                        // App Title & Search
                         RowLayout {
+                            visible: win.compactMode
                             Layout.fillWidth: true
-                            Layout.leftMargin: 4
-                            Layout.rightMargin: 4
-                            spacing: Theme.spaceXxs
-
-                            Icon {
-                                icon: "settings"
-                                size: 22
-                                color: Theme.accent
-                            }
                             StyledText {
                                 Layout.fillWidth: true
+                                Layout.leftMargin: 6
                                 text: "Settings"
-                                font.pixelSize: Theme.fontSizeLarge
-                                font.weight: Font.Bold
-                                color: Theme.textStrong
+                                font.pixelSize: 15
+                                font.weight: Font.DemiBold
                             }
                             IconButton {
-                                visible: win.compactMode
                                 icon: "close"
                                 onClicked: win.drawerOpen = false
                             }
@@ -206,12 +216,23 @@ Scope {
                         TextField {
                             id: searchBox
                             Layout.fillWidth: true
-                            implicitHeight: 38
-                            placeholder: "Search settings… (Ctrl+F)"
+                            implicitHeight: 36
+                            radius: 18
+                            input.anchors.leftMargin: 36
+                            input.font.pixelSize: 13
+                            placeholder: "Search settings"
                             text: SettingsState.searchQuery
                             onTextChanged: {
                                 SettingsState.searchQuery = text;
                                 win.searchCursor = 0;
+                            }
+                            Icon {
+                                anchors.left: parent.left
+                                anchors.leftMargin: 12
+                                anchors.verticalCenter: parent.verticalCenter
+                                icon: "search"
+                                size: 17
+                                color: Theme.textFaint
                             }
                             input.Keys.onDownPressed: {
                                 if (win.filteredPages.length > 0)
@@ -250,26 +271,19 @@ Scope {
                                 id: navDelegate
                                 required property var modelData
                                 width: ListView.view.width
-                                height: modelData.kind === "header" ? 30 : 44
+                                height: modelData.kind === "header" ? 11 : 38
 
-                                // Section header
-                                StyledText {
+                                // Hairline between categories
+                                Rectangle {
                                     visible: navDelegate.modelData.kind === "header"
-                                    anchors {
-                                        left: parent.left
-                                        right: parent.right
-                                        bottom: parent.bottom
-                                        leftMargin: 10
-                                        bottomMargin: 4
-                                    }
-                                    text: (navDelegate.modelData.label || "").toUpperCase()
-                                    font.pixelSize: 11
-                                    font.weight: Font.DemiBold
-                                    color: Theme.textDim
-                                    elide: Text.ElideRight
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    x: 8
+                                    width: parent.width - 16
+                                    height: 1
+                                    color: Theme.alpha(Theme.text, 0.07)
                                 }
 
-                                // Page row (44px touch target)
+                                // Page row (38px)
                                 Rectangle {
                                     visible: navDelegate.modelData.kind === "page"
                                     readonly property var pg: navDelegate.modelData.page ?? null
@@ -278,11 +292,11 @@ Scope {
                                         && pg !== null && (win.filteredPages[win.searchCursor]?.id ?? "") === pg.id
 
                                     anchors.fill: parent
-                                    radius: Theme.radiusS
-                                    color: active ? Theme.accent
-                                         : searchSelected ? Theme.componentHover
+                                    radius: 11
+                                    color: active ? Theme.alpha(Theme.text, 0.12)
+                                         : searchSelected ? Theme.alpha(Theme.text, 0.08)
                                          : (navMouse.pressed ? Theme.componentPressed
-                                          : navMouse.containsMouse ? Theme.componentHover
+                                          : navMouse.containsMouse ? Theme.alpha(Theme.text, 0.06)
                                           : "transparent")
                                     Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
@@ -294,19 +308,26 @@ Scope {
                                         }
                                         spacing: 10
 
-                                        Icon {
-                                            icon: parent.parent.pg ? parent.parent.pg.icon : ""
-                                            filled: parent.parent.active
-                                            size: 19
-                                            color: parent.parent.active ? Theme.fgOnAccent : Theme.accent
+                                        Rectangle {
+                                            implicitWidth: 24
+                                            implicitHeight: 24
+                                            radius: 7
+                                            color: win.pageColor(parent.parent.pg?.id ?? "")
+                                            Icon {
+                                                anchors.centerIn: parent
+                                                icon: parent.parent.parent.pg ? parent.parent.parent.pg.icon : ""
+                                                filled: true
+                                                size: 15
+                                                color: "#F4F6FA"
+                                            }
                                         }
 
                                         StyledText {
                                             Layout.fillWidth: true
                                             text: parent.parent.pg ? parent.parent.pg.title : ""
-                                            font.pixelSize: Theme.fontSize
-                                            font.weight: parent.parent.active ? Font.DemiBold : Font.Normal
-                                            color: parent.parent.active ? Theme.fgOnAccent : Theme.text
+                                            font.pixelSize: 13
+                                            font.weight: Font.Medium
+                                            color: parent.parent.active ? Theme.text : Theme.textDim
                                             elide: Text.ElideRight
                                         }
                                     }
@@ -338,7 +359,7 @@ Scope {
                     Rectangle {
                         anchors { top: parent.top; bottom: parent.bottom; right: parent.right }
                         width: 1
-                        color: Theme.divider
+                        color: Theme.alpha(Theme.text, 0.07)
                     }
                 }
 
@@ -366,18 +387,18 @@ Scope {
                     spacing: 0
 
                     // Top Navigation Toolbar (touch-sized buttons)
-                    Rectangle {
+                    Item {
                         Layout.fillWidth: true
-                        implicitHeight: 50
-                        color: Theme.surface0
+                        implicitHeight: 60
 
                         RowLayout {
                             anchors {
                                 fill: parent
-                                leftMargin: Theme.spaceXs
-                                rightMargin: Theme.spaceXs
+                                leftMargin: 18
+                                rightMargin: 14
+                                topMargin: 8
                             }
-                            spacing: 6
+                            spacing: 2
 
                             IconButton {
                                 visible: win.compactMode
@@ -389,27 +410,35 @@ Scope {
 
                             IconButton {
                                 icon: "arrow_back"
-                                implicitWidth: 36
-                                implicitHeight: 36
+                                implicitWidth: 32
+                                implicitHeight: 32
+                                iconSize: 18
                                 enabled: SettingsState.canGoBack
+                                tooltip: "Back (Alt+←)"
                                 onClicked: SettingsState.goBack()
                             }
 
                             IconButton {
                                 icon: "arrow_forward"
-                                implicitWidth: 36
-                                implicitHeight: 36
+                                implicitWidth: 32
+                                implicitHeight: 32
+                                iconSize: 18
                                 enabled: SettingsState.canGoForward
+                                tooltip: "Forward (Alt+→)"
                                 onClicked: SettingsState.goForward()
                             }
 
+                            // Breadcrumb: the page's category
                             StyledText {
                                 Layout.fillWidth: true
-                                Layout.leftMargin: 4
-                                text: SettingsState.pageById(SettingsState.activePage).title
-                                font.pixelSize: Theme.fontSize
-                                font.weight: Font.DemiBold
-                                color: Theme.textStrong
+                                Layout.leftMargin: 8
+                                text: {
+                                    const pg = SettingsState.pageById(SettingsState.activePage);
+                                    const cat = SettingsState.categories.find(c => c.id === pg?.category);
+                                    return cat ? cat.label : "";
+                                }
+                                font.pixelSize: 13
+                                color: Theme.textDim
                                 elide: Text.ElideRight
                             }
 
@@ -427,16 +456,13 @@ Scope {
 
                             IconButton {
                                 icon: "close"
-                                implicitWidth: 36
-                                implicitHeight: 36
+                                implicitWidth: 32
+                                implicitHeight: 32
+                                iconSize: 18
+                                tonal: true
+                                tooltip: "Close (Esc)"
                                 onClicked: SettingsState.close()
                             }
-                        }
-
-                        Rectangle {
-                            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                            height: 1
-                            color: Theme.divider
                         }
                     }
 
@@ -447,7 +473,7 @@ Scope {
                         Layout.fillHeight: true
                         clip: true
                         contentWidth: width
-                        contentHeight: pageHolder.implicitHeight + 2 * Theme.spaceM
+                        contentHeight: pageHolder.implicitHeight + 22 + 8
                         boundsBehavior: Flickable.StopAtBounds
                         pressDelay: 70
 
@@ -458,10 +484,10 @@ Scope {
 
                         Item {
                             id: pageHolder
-                            readonly property int maxContentW: 780
-                            width: Math.min(maxContentW, contentFlick.width - 2 * Theme.spaceM)
+                            readonly property int maxContentW: 760
+                            width: Math.min(maxContentW, contentFlick.width - 52)
                             x: Math.round((contentFlick.width - width) / 2)
-                            y: Theme.spaceM
+                            y: 8
                             implicitHeight: pageLoader.item ? pageLoader.item.implicitHeight : 0
 
                             Loader {

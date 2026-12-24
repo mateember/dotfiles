@@ -7,7 +7,7 @@ import qs.components
 import qs.services
 
 // Indicators for the workspaces that exist on the monitor this bar is on.
-// Active workspace: smooth sliding filled accent circle behind the digits.
+// Active workspace: a wider accent pill that slides between the digits.
 // Urgent workspaces get a red tint.
 Item {
     id: root
@@ -22,12 +22,14 @@ Item {
         .sort((a, b) => a - b)
 
     readonly property int activeIndex: ids.indexOf(activeId)
-    readonly property int cellSize: Theme.barHeight
-    readonly property int circleSize: Math.min(Theme.workspaceCircle, Math.max(16, Theme.barHeight - 4))
-    readonly property int circleOffset: Math.round((cellSize - circleSize) / 2)
+    readonly property int circleSize: Math.min(Theme.workspaceCircle, Math.max(16, Theme.barHeight - 6))
+    readonly property int cellPad: 2                       // gap on each side of a circle
+    readonly property int cellWidth: circleSize + 2 * cellPad
+    readonly property int activeWidth: cellWidth + 8       // active pill is 8px wider
+    readonly property int cellHeight: Theme.barHeight
 
-    implicitWidth: Math.max(cellSize, ids.length * cellSize)
-    implicitHeight: cellSize
+    implicitWidth: ids.length === 0 ? cellWidth : (ids.length - 1) * cellWidth + (activeIndex >= 0 ? activeWidth : cellWidth)
+    implicitHeight: cellHeight
 
     function workspaceFor(id: int): HyprlandWorkspace {
         const all = Hyprland.workspaces.values;
@@ -40,12 +42,12 @@ Item {
     Rectangle {
         id: activePill
         visible: root.activeIndex >= 0
-        width: root.circleSize
+        width: root.activeWidth - 2 * root.cellPad
         height: root.circleSize
-        radius: width / 2
+        radius: height / 2
         color: Theme.accent
-        y: root.circleOffset
-        x: Math.round(Math.max(0, root.activeIndex) * root.cellSize) + root.circleOffset
+        y: Math.round((root.cellHeight - height) / 2)
+        x: Math.max(0, root.activeIndex) * root.cellWidth + root.cellPad
 
         Behavior on x {
             NumberAnimation {
@@ -69,16 +71,17 @@ Item {
                 readonly property HyprlandWorkspace workspace: root.workspaceFor(modelData)
                 readonly property bool urgent: workspace?.urgent ?? false
 
-                width: root.cellSize
-                height: root.cellSize
+                width: isActive ? root.activeWidth : root.cellWidth
+                height: root.cellHeight
+                Behavior on width { NumberAnimation { duration: Theme.animNormal; easing.type: Easing.OutCubic } }
 
                 Rectangle {
                     id: circle
-                    x: root.circleOffset
-                    y: root.circleOffset
-                    width: root.circleSize
-                    height: width
-                    radius: width / 2
+                    x: root.cellPad
+                    y: Math.round((root.cellHeight - height) / 2)
+                    width: ws.width - 2 * root.cellPad
+                    height: root.circleSize
+                    radius: height / 2
                     color: ws.isActive ? "transparent"
                          : ws.urgent ? Theme.alpha(Theme.destructive, 0.35)
                          : mouse.containsMouse ? Theme.componentHover
@@ -95,10 +98,10 @@ Item {
                     text: String(ws.modelData)
                     readonly property bool multiDigit: text.length >= 2
                     font.pixelSize: Math.max(10, Theme.barFontSize - (multiDigit ? 3 : 1))
-                    font.weight: Font.Bold
+                    font.weight: ws.isActive ? Font.DemiBold : Font.Medium
                     renderType: Text.QtRendering
                     verticalAlignment: Text.AlignTop
-                    color: ws.isActive ? Theme.fgOnAccent : Theme.text
+                    color: ws.isActive ? Theme.fgOnAccent : Theme.textDim
                     Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
                     // Proportional optical nudges (fraction of font.pixelSize) for digits with

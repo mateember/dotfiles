@@ -13,11 +13,12 @@ RowLayout {
     default property alias actions: actionsRow.data
 
     Layout.fillWidth: true
-    Layout.bottomMargin: Theme.spaceXs
+    Layout.bottomMargin: 6
     spacing: Theme.spaceXs
 
+    // The sidebar already shows the page icon; the header is title + description only.
     Rectangle {
-        visible: root.icon !== ""
+        visible: false
         implicitWidth: 44
         implicitHeight: 44
         radius: Theme.radiusS
@@ -40,9 +41,10 @@ RowLayout {
         StyledText {
             Layout.fillWidth: true
             text: root.title
-            font.pixelSize: Theme.fontSizeTitle
-            font.weight: Font.Bold
-            color: Theme.textStrong
+            font.pixelSize: 23
+            font.weight: Font.DemiBold
+            font.letterSpacing: -0.3
+            color: Theme.text
             elide: Text.ElideRight
         }
 
@@ -50,7 +52,7 @@ RowLayout {
             visible: root.subtitle !== ""
             Layout.fillWidth: true
             text: root.subtitle
-            font.pixelSize: Theme.fontSizeSmall
+            font.pixelSize: 13
             color: Theme.textDim
             wrapMode: Text.WordWrap
         }

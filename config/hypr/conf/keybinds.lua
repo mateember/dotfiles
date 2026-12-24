@@ -24,57 +24,57 @@ local term = "kitty"
 local filemanager = "nautilus --new-window"
 local capture = os.getenv("HOME") .. "/.config/quickshell/scripts/capture.sh"
 
-hl.bind(mainMod .. " + C", hl.dsp.exec_cmd(term))
-hl.bind(mainMod .. " + Q", hl.dsp.window.close())
+hl.bind(mainMod .. " + C", hl.dsp.exec_cmd(term), { description = "Open terminal" })
+hl.bind(mainMod .. " + Q", hl.dsp.window.close(), { description = "Close active window" })
 -- Exit UWSM session cleanly when active, otherwise exit Hyprland directly
-hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("uwsm check is-active && uwsm stop || hyprctl dispatch 'hl.dsp.exit()'"))
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(filemanager))
-hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
+hl.bind(mainMod .. " + M", hl.dsp.exec_cmd("uwsm check is-active && uwsm stop || hyprctl dispatch 'hl.dsp.exit()'"), { description = "Exit Hyprland session" })
+hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(filemanager), { description = "Open file manager" })
+hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }), { description = "Toggle floating window" })
 -- Maximize keeps bar and gaps; real fullscreen is SUPER SHIFT F (conf/scrolling.lua)
-hl.bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
+hl.bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }), { description = "Toggle maximize window" })
 
 -- Quickshell IPC
-hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(HCS_QS .. " ipc call launcher toggle"), { release = true })
-hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd(HYPR .. "/scripts/restart-shell.sh --reload-hyprland"))
-hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("loginctl lock-session"))
-hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd(HCS_QS .. " ipc call clipboard toggle"))
-hl.bind("SUPER + N", hl.dsp.exec_cmd(HCS_QS .. " ipc call notifications toggle"))
-hl.bind("SUPER + Tab", hl.dsp.exec_cmd(HCS_QS .. " ipc call overview toggle"))
-hl.bind("SUPER + W", hl.dsp.exec_cmd(HCS_QS .. " ipc call overview toggle"))
-hl.bind("SUPER + CTRL + L", hl.dsp.exec_cmd(HCS_QS .. " ipc call power toggle"))
-hl.bind("SUPER + comma", hl.dsp.exec_cmd(HCS_QS .. " ipc call quicksettings toggle"))
-hl.bind("SUPER + period", hl.dsp.exec_cmd(HCS_QS .. " ipc call launcher emoji"))
-hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd(HCS_QS .. " ipc call picker color"))
-hl.bind("SUPER + PRINT", hl.dsp.exec_cmd(HCS_QS .. " ipc call capture toggle"))
+hl.bind(mainMod .. " + SPACE", hl.dsp.exec_cmd(HCS_QS .. " ipc call launcher toggle"), { release = true, description = "Toggle app launcher" })
+hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd(HYPR .. "/scripts/restart-shell.sh --reload-hyprland"), { description = "Restart shell & reload Hyprland" })
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("loginctl lock-session"), { description = "Lock screen" })
+hl.bind("SUPER + SHIFT + C", hl.dsp.exec_cmd(HCS_QS .. " ipc call clipboard toggle"), { description = "Toggle clipboard history" })
+hl.bind("SUPER + N", hl.dsp.exec_cmd(HCS_QS .. " ipc call notifications toggle"), { description = "Toggle notification center" })
+hl.bind("SUPER + Tab", hl.dsp.exec_cmd(HCS_QS .. " ipc call overview toggle"), { description = "Toggle workspace overview" })
+hl.bind("SUPER + W", hl.dsp.exec_cmd(HCS_QS .. " ipc call overview toggle"), { description = "Toggle workspace overview" })
+hl.bind("SUPER + CTRL + L", hl.dsp.exec_cmd(HCS_QS .. " ipc call power toggle"), { description = "Toggle power menu" })
+hl.bind("SUPER + comma", hl.dsp.exec_cmd(HCS_QS .. " ipc call quicksettings toggle"), { description = "Toggle quick settings" })
+hl.bind("SUPER + period", hl.dsp.exec_cmd(HCS_QS .. " ipc call launcher emoji"), { description = "Open emoji picker" })
+hl.bind("SUPER + SHIFT + P", hl.dsp.exec_cmd(HCS_QS .. " ipc call picker color"), { description = "Pick screen color" })
+hl.bind("SUPER + PRINT", hl.dsp.exec_cmd(HCS_QS .. " ipc call capture toggle"), { description = "Open capture studio" })
 
-hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
-hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))
-hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(browser))
+hl.bind(mainMod .. " + P", hl.dsp.window.pseudo(), { description = "Toggle pseudotile" })
+hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"), { description = "Toggle split orientation" })
+hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(browser), { description = "Open web browser" })
 
-hl.bind("PRINT", hl.dsp.exec_cmd(HCS_QS .. " ipc call capture snip output"))
-hl.bind("ALT + PRINT", hl.dsp.exec_cmd(HCS_QS .. " ipc call capture snip window"))
-hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd(HCS_QS .. " ipc call capture snip region"))
-hl.bind("CTRL + PRINT", hl.dsp.exec_cmd("bash " .. capture .. " shot output copy 0 0"))
-hl.bind("CTRL + SHIFT + PRINT", hl.dsp.exec_cmd("bash " .. capture .. " shot region copy 0 0"))
+hl.bind("PRINT", hl.dsp.exec_cmd(HCS_QS .. " ipc call capture snip output"), { description = "Capture screen" })
+hl.bind("ALT + PRINT", hl.dsp.exec_cmd(HCS_QS .. " ipc call capture snip window"), { description = "Capture window" })
+hl.bind("SHIFT + PRINT", hl.dsp.exec_cmd(HCS_QS .. " ipc call capture snip region"), { description = "Capture region" })
+hl.bind("CTRL + PRINT", hl.dsp.exec_cmd("bash " .. capture .. " shot output copy 0 0"), { description = "Quick screenshot screen to clipboard" })
+hl.bind("CTRL + SHIFT + PRINT", hl.dsp.exec_cmd("bash " .. capture .. " shot region copy 0 0"), { description = "Quick screenshot region to clipboard" })
 
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%+"), { repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%-"), { repeating = true })
-hl.bind("xf86audiomute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"))
-hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"))
-hl.bind("xf86audioplay", hl.dsp.exec_cmd("playerctl play-pause"))
-hl.bind("CTRL + ALT + Tab", hl.dsp.exec_cmd("playerctl play-pause"))
-hl.bind("ALT + P", hl.dsp.exec_cmd("playerctl play-pause"))
-hl.bind("xf86audionext", hl.dsp.exec_cmd("playerctl next"))
-hl.bind("xf86audioprev", hl.dsp.exec_cmd("playerctl previous"))
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd('brightnessctl --min-value="$(( ($(brightnessctl m) + 99) / 100 ))" s 10%-'))
-hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl s +10%"))
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%+"), { repeating = true, description = "Volume up (+5%)" })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1.5 @DEFAULT_AUDIO_SINK@ 5%-"), { repeating = true, description = "Volume down (-5%)" })
+hl.bind("xf86audiomute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { description = "Toggle audio mute" })
+hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { description = "Toggle microphone mute" })
+hl.bind("xf86audioplay", hl.dsp.exec_cmd("playerctl play-pause"), { description = "Play / pause media" })
+hl.bind("CTRL + ALT + Tab", hl.dsp.exec_cmd("playerctl play-pause"), { description = "Play / pause media" })
+hl.bind("ALT + P", hl.dsp.exec_cmd("playerctl play-pause"), { description = "Play / pause media" })
+hl.bind("xf86audionext", hl.dsp.exec_cmd("playerctl next"), { description = "Next media track" })
+hl.bind("xf86audioprev", hl.dsp.exec_cmd("playerctl previous"), { description = "Previous media track" })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd('brightnessctl --min-value="$(( ($(brightnessctl m) + 99) / 100 ))" s 10%-'), { description = "Screen brightness down" })
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl s +10%"), { description = "Screen brightness up" })
 
-hl.bind(mainMod .. " + SHIFT + f23", hl.dsp.send_shortcut({ mods = "", key = "Control_R" }))
+hl.bind(mainMod .. " + SHIFT + f23", hl.dsp.send_shortcut({ mods = "", key = "Control_R" }), { description = "Send Right Control (Copilot key)" })
 
-hl.bind(mainMod .. " + left", hl.dsp.focus({ direction = "l" }))
-hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "r" }))
-hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "u" }))
-hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "d" }))
+hl.bind(mainMod .. " + left", hl.dsp.focus({ direction = "l" }), { description = "Focus left" })
+hl.bind(mainMod .. " + right", hl.dsp.focus({ direction = "r" }), { description = "Focus right" })
+hl.bind(mainMod .. " + up", hl.dsp.focus({ direction = "u" }), { description = "Focus up" })
+hl.bind(mainMod .. " + down", hl.dsp.focus({ direction = "d" }), { description = "Focus down" })
 
 -- Global MRU Alt+Tab switcher (switches across all workspaces and monitors).
 -- Quick Alt+Tab toggles between the two latest windows; holding Alt and pressing
@@ -335,34 +335,34 @@ if HCS_HOSTNAME == "matenix" then
 else
     for i = 1, 10 do
         local key = i % 10 -- workspace 10 on key 0
-        hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }))
-        hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i, follow = true }))
+        hl.bind(mainMod .. " + " .. key, hl.dsp.focus({ workspace = i }), { description = "Switch to workspace " .. i })
+        hl.bind(mainMod .. " + SHIFT + " .. key, hl.dsp.window.move({ workspace = i, follow = true }), { description = "Move window to workspace " .. i })
     end
 end
 
-hl.bind(mainMod .. " + S", hl.dsp.workspace.toggle_special("magic"))
-hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic", follow = true }))
+hl.bind(mainMod .. " + S", hl.dsp.workspace.toggle_special("magic"), { description = "Toggle scratchpad workspace" })
+hl.bind(mainMod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic", follow = true }), { description = "Move window to scratchpad" })
 
-hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
+hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }), { description = "Next workspace" })
+hl.bind(mainMod .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }), { description = "Previous workspace" })
 
-hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
-hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
-hl.bind("SUPER + CTRL + mouse:272", hl.dsp.window.resize(), { mouse = true })
+hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true, description = "Move window (drag)" })
+hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "Resize window (drag)" })
+hl.bind("SUPER + CTRL + mouse:272", hl.dsp.window.resize(), { mouse = true, description = "Resize window (drag)" })
 
 -- Lid switch: suspend if no external physical monitor is connected and no Sunshine stream
 -- (REMOTE output) is active, otherwise disable laptop panel
 hl.bind("switch:on:Lid Switch", function()
-    local physical, remote = 0, false
+    local external, remote = 0, false
     for _, m in ipairs(hl.get_monitors()) do
         local name = tostring(m.name or "")
         if name == "REMOTE" then
             remote = true
-        elseif not m.disabled and not name:match("^HEADLESS%-") then
-            physical = physical + 1
+        elseif not m.disabled and name ~= "eDP-1" and not name:match("^HEADLESS%-") then
+            external = external + 1
         end
     end
-    if physical <= 1 and not remote then
+    if external == 0 and not remote then
         hl.exec_cmd("systemctl suspend")
     else
         hl.monitor({ output = "eDP-1", disabled = true })

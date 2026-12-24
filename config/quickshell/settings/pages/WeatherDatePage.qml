@@ -15,6 +15,14 @@ ColumnLayout {
     property string tab: "weather"       // "weather" | "datetime"
     property string weatherSub: "hub"    // "hub" | "location" | "bar" | "popup" | "units"
 
+    function handleBack(): bool {
+        if (root.tab === "weather" && root.weatherSub !== "hub") {
+            root.weatherSub = "hub";
+            return true;
+        }
+        return false;
+    }
+
     Component.onCompleted: {
         SystemManager.refreshTimeInfo();
         applySubTab(SettingsState.activeSubTab);

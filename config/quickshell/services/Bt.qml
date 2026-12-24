@@ -311,6 +311,65 @@ Singleton {
         if (scr) Popups.open("bluetooth@" + scr);
     }
 
+    function _normalizeMac(raw: string): string {
+        const s = (raw || "").trim();
+        const m = s.match(/([0-9A-Fa-f]{2}(?:[:_-][0-9A-Fa-f]{2}){5})/);
+        return m ? m[1].replace(/[_-]/g, ":").toUpperCase() : "";
+    }
+
+    function _extractAgentDevice(beforeText: string, inlineHint: string): var {
+        const hint = (inlineHint || "").trim();
+        if (hint !== "") {
+            const mac = _normalizeMac(hint);
+            return { address: mac, name: mac !== "" ? "" : hint };
+        }
+        const ctx = beforeText || "";
+        // Explicit BlueZ device object path if printed in agent context.
+        let lastMac = "";
+        const pathRe = /\/org\/bluez\/[^/\s]+\/dev_([0-9A-Fa-f]{2}(?:_[0-9A-Fa-f]{2}){5})/g;
+        let pm;
+        while ((pm = pathRe.exec(ctx)) !== null)
+            lastMac = pm[1].replace(/_/g, ":").toUpperCase();
+        if (lastMac !== "")
+            return { address: lastMac, name: "" };
+
+        // Preceding connection/pairing state changes. [NEW] Device lines are ignored: discovery
+        // is usually running while pairing, so they mostly name unrelated nearby devices.
+        const evRe = /\[CHG\]\s+Device\s+([0-9A-Fa-f]{2}(?::[0-9A-Fa-f]{2}){5})\s+(?:Connected|Paired|Bonded|ServicesResolved):\s+yes/g;
+        let em;
+        while ((em = evRe.exec(ctx)) !== null)
+            lastMac = em[1].toUpperCase();
+        return { address: lastMac, name: "" };
+    }
+
+    function _deviceNameForAgent(devInfo): string {
+        if (devInfo && devInfo.address) {
+            const dev = root.devices.find(d => (d.address || "").toUpperCase() === devInfo.address);
+            if (dev) return dev.name || dev.address;
+            return devInfo.address;
+        }
+        if (devInfo && devInfo.name) return devInfo.name;
+        return _activePairDeviceName();
+    }
+
+    function _matchesAgentTarget(devInfo, allowedAddresses): bool {
+        if (!allowedAddresses || allowedAddresses.length === 0) return false;
+        if (devInfo && devInfo.address)
+            return allowedAddresses.indexOf(devInfo.address) >= 0;
+        if (devInfo && devInfo.name) {
+            const target = devInfo.name.toLowerCase();
+            if (root.pendingPairName !== "" && root.pendingPairName.toLowerCase() === target
+                && allowedAddresses.indexOf(root.pendingPairAddress.toUpperCase()) >= 0)
+                return true;
+            return root.devices.some(d =>
+                allowedAddresses.indexOf((d.address || "").toUpperCase()) >= 0
+                && (d.name || "").toLowerCase() === target);
+        }
+        // BlueZ bluetoothctl does not print the device path inside request_authorization /
+        // authorize_service itself; only auto-accept when no other device is actively pairing.
+        return !root.devices.some(d => d.pairing && allowedAddresses.indexOf((d.address || "").toUpperCase()) < 0);
+    }
+
     function _handleAgentChunk(raw: string) {
         // Strip ANSI escape codes and backspace erasures emitted by bluetoothctl's readline shell.
         let clean = raw
@@ -348,13 +407,16 @@ Singleton {
         // 2. Just Works / authorization confirmation.
         m = root._agentBuf.match(/Accept pairing(?: with ([^\n(]+))? \(yes\/no\):/);
         if (m) {
+            const before = root._agentBuf.slice(0, m.index);
             root._agentBuf = root._agentBuf.slice(m.index + m[0].length);
-            if (root.pendingPairAddress !== "") {
+            const devInfo = _extractAgentDevice(before, m[1] || "");
+            const allowed = root.pendingPairAddress !== "" ? [root.pendingPairAddress.toUpperCase()] : [];
+            if (_matchesAgentTarget(devInfo, allowed)) {
                 if (agentProc.running) agentProc.write("yes\n");
             } else {
                 root.pairingPrompt = {
                     kind: "authorize",
-                    deviceName: (m[1] || "").trim() || _activePairDeviceName(),
+                    deviceName: _deviceNameForAgent(devInfo),
                     passkey: "",
                     service: ""
                 };
@@ -366,14 +428,18 @@ Singleton {
         // 3. Profile/service authorization (e.g. A2DP/HFP right after pairing before Trusted settles).
         m = root._agentBuf.match(/Authorize service ([^\s]+) \(yes\/no\):/);
         if (m) {
+            const before = root._agentBuf.slice(0, m.index);
             root._agentBuf = root._agentBuf.slice(m.index + m[0].length);
-            if (root.pendingPairAddress !== "" || root.postPairConnectAddress !== ""
-                || root.devices.some(d => d.paired || d.bonded || d.pairing)) {
+            const devInfo = _extractAgentDevice(before, "");
+            const allowed = [];
+            if (root.pendingPairAddress !== "") allowed.push(root.pendingPairAddress.toUpperCase());
+            if (root.postPairConnectAddress !== "") allowed.push(root.postPairConnectAddress.toUpperCase());
+            if (_matchesAgentTarget(devInfo, allowed)) {
                 if (agentProc.running) agentProc.write("yes\n");
             } else {
                 root.pairingPrompt = {
                     kind: "service",
-                    deviceName: _activePairDeviceName(),
+                    deviceName: _deviceNameForAgent(devInfo),
                     passkey: "",
                     service: m[1]
                 };

@@ -43,6 +43,7 @@ get_window_geometry() {
 
 stop_active_recorder() {
     pkill -x slurp 2>/dev/null || true
+    local signaled=0
     if [ -f "$PIDFILE" ] && [ ! -L "$PIDFILE" ]; then
         local pid comm
         pid=$(tr -d '[:space:]' < "$PIDFILE" 2>/dev/null || true)
@@ -50,12 +51,15 @@ stop_active_recorder() {
             comm=$(cat "/proc/$pid/comm" 2>/dev/null || true)
             if [ "$comm" = "wf-recorder" ] || [ "$comm" = "wl-screenrec" ]; then
                 kill -INT "$pid" 2>/dev/null || true
+                signaled=1
             fi
         fi
         rm -f "$PIDFILE"
     fi
-    pkill -INT -x wf-recorder 2>/dev/null || true
-    pkill -INT -x wl-screenrec 2>/dev/null || true
+    if [ "$signaled" -eq 0 ]; then
+        pkill -INT -x wf-recorder 2>/dev/null || true
+        pkill -INT -x wl-screenrec 2>/dev/null || true
+    fi
 }
 
 finalize_shot() {
@@ -352,7 +356,15 @@ case "$cmd" in
         fi
 
         echo "$rec_pid" > "$PIDFILE"
-        trap 'kill -INT "$rec_pid" 2>/dev/null || true; rm -f "$PIDFILE"' INT TERM
+        stopping=0
+        stop_rec() {
+            if [ "$stopping" -eq 0 ]; then
+                stopping=1
+                kill -INT "$rec_pid" 2>/dev/null || true
+            fi
+            rm -f "$PIDFILE"
+        }
+        trap stop_rec INT TERM
 
         sleep 0.15
         if ! kill -0 "$rec_pid" 2>/dev/null; then
@@ -362,6 +374,9 @@ case "$cmd" in
         fi
 
         echo "STARTED:$out_file"
+        while kill -0 "$rec_pid" 2>/dev/null; do
+            wait "$rec_pid" 2>/dev/null || true
+        done
         wait "$rec_pid" 2>/dev/null || true
         rm -f "$PIDFILE"
 

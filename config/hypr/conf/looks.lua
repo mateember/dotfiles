@@ -21,10 +21,13 @@ hl.config({
         rounding = 5,
         inactive_opacity = 0.75,
 
+        -- Stronger blur so the translucent "Glass" shell surfaces stay readable.
         blur = {
             enabled = true,
-            size = 3,
-            passes = 1,
+            size = 6,
+            passes = 3,
+            noise = 0.012,
+            vibrancy = 0.12,
         },
 
         shadow = {

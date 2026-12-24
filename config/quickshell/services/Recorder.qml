@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 
 // Screen recording & interactive screenshot capture service.
@@ -10,6 +11,7 @@ Singleton {
 
     property bool overlayOpen: false
     property bool fromQuickSettings: false
+    property string targetScreen: ""
     property string tab: "shot"               // "shot" | "record"
 
     property string shotAction: "copy"        // "copy" | "save" | "annotate"
@@ -30,13 +32,17 @@ Singleton {
         return (m < 10 ? "0" + m : String(m)) + ":" + (s < 10 ? "0" + s : String(s));
     }
 
+    function _focusedScreen(): string {
+        return Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? "";
+    }
+
     function openOverlay(initialTab: string) {
         if (initialTab === "shot" || initialTab === "record")
             root.tab = initialTab;
         WidgetHistory.clear();
         root.fromQuickSettings = false;
-        Popups.hide();
-        QuickSettingsState.hide();
+        root.targetScreen = root._focusedScreen();
+        Popups.closeModals("capture");
         root.overlayOpen = true;
     }
 
@@ -45,8 +51,8 @@ Singleton {
             root.tab = initialTab;
         WidgetHistory.push({ kind: "quicksettings", screen: qsScreen || "", asWindow: Boolean(qsAsWindow) });
         root.fromQuickSettings = !qsAsWindow;
-        Popups.hide();
-        QuickSettingsState.hide();
+        root.targetScreen = qsScreen || root._focusedScreen();
+        Popups.closeModals("capture");
         root.overlayOpen = true;
     }
 
@@ -56,8 +62,10 @@ Singleton {
         if (popupEntry)
             WidgetHistory.push(popupEntry);
         root.fromQuickSettings = Boolean(popupEntry?.fromQuickSettings);
-        Popups.hide();
-        QuickSettingsState.hide();
+        const parts = String(popupEntry?.id || "").split("@");
+        const scr = parts.length > 1 ? parts[1] : "";
+        root.targetScreen = scr || root._focusedScreen();
+        Popups.closeModals("capture");
         root.overlayOpen = true;
     }
 
@@ -105,10 +113,12 @@ Singleton {
     }
 
     function stopRecording() {
-        Quickshell.execDetached(["bash", root.scriptPath, "stop"]);
         if (recProc.running) {
+            if (!root.recording)
+                Quickshell.execDetached(["bash", root.scriptPath, "stop"]);
             recProc.signal(2);
         } else {
+            Quickshell.execDetached(["bash", root.scriptPath, "stop"]);
             root.recording = false;
             root.starting = false;
         }

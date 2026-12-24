@@ -28,7 +28,7 @@ Scope {
             screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0] ?? null
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
-            color: Theme.shade
+            color: Qt.rgba(0.024, 0.027, 0.04, 0.45)
 
             WlrLayershell.namespace: "hcs-polkit"
             WlrLayershell.layer: WlrLayer.Overlay
@@ -57,12 +57,19 @@ Scope {
                 function onIsResponseRequiredChanged() { if (win.flow?.isResponseRequired) { win.busy = false; password.focusInput(); } }
             }
 
+            property bool reveal: false
+            property bool detailsOpen: false
+            readonly property string userName: {
+                const id = win.flow?.selectedIdentity;
+                return String(id?.displayName || id?.name || "");
+            }
+
             Rectangle {
                 id: card
                 anchors.centerIn: parent
-                width: 420
-                height: col.implicitHeight + 2 * Theme.spaceM
-                radius: Theme.radiusM
+                width: 400
+                height: col.implicitHeight + 44
+                radius: Theme.radiusL
                 color: Theme.popupBg
                 border.color: Theme.popupBorder
                 border.width: Theme.popupBorderWidth
@@ -78,24 +85,51 @@ Scope {
                 ColumnLayout {
                     id: col
                     anchors.fill: parent
-                    anchors.margins: Theme.spaceM
-                    spacing: Theme.spaceS
+                    anchors.margins: 22
+                    spacing: 14
 
-                    RowLayout {
-                        spacing: Theme.spaceS
-                        Icon { icon: "shield_lock"; size: 36; color: Theme.accent; filled: true }
-                        StyledText {
-                            Layout.fillWidth: true
-                            text: "Authentication required"
-                            font.pixelSize: Theme.fontSizeTitle
-                            font.weight: Font.DemiBold
-                        }
+                    Rectangle {
+                        implicitWidth: 40
+                        implicitHeight: 40
+                        radius: 12
+                        color: Theme.accentSoft
+                        Icon { anchors.centerIn: parent; icon: "shield_lock"; size: 22; filled: true; color: Theme.accentInk }
                     }
 
                     StyledText {
                         Layout.fillWidth: true
+                        text: "Authentication required"
+                        font.pixelSize: 17
+                        font.weight: Font.DemiBold
+                    }
+
+                    StyledText {
+                        Layout.fillWidth: true
+                        Layout.topMargin: -6
                         text: win.flow?.message ?? ""
                         wrapMode: Text.Wrap
+                        font.pixelSize: 13
+                        color: Theme.textDim
+                    }
+
+                    // The account being authenticated.
+                    RowLayout {
+                        visible: win.userName !== ""
+                        spacing: 10
+                        Rectangle {
+                            implicitWidth: 28
+                            implicitHeight: 28
+                            radius: 14
+                            color: Theme.accentSoft
+                            StyledText {
+                                anchors.centerIn: parent
+                                text: win.userName.charAt(0).toUpperCase()
+                                font.pixelSize: 13
+                                font.weight: Font.DemiBold
+                                color: Theme.accentInk
+                            }
+                        }
+                        StyledText { text: win.userName; font.pixelSize: 13 }
                     }
 
                     StyledText {
@@ -103,8 +137,8 @@ Scope {
                         visible: text !== ""
                         text: win.flow?.supplementaryMessage ?? ""
                         wrapMode: Text.Wrap
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: (win.flow?.supplementaryIsError ?? false) ? Theme.destructive : Theme.textDim
+                        font.pixelSize: 12
+                        color: (win.flow?.supplementaryIsError ?? false) ? Theme.destructive : Theme.textFaint
                     }
 
                     StyledText {
@@ -112,33 +146,73 @@ Scope {
                         visible: win.flow?.failed ?? false
                         text: "Wrong password, try again."
                         color: Theme.destructive
-                        font.pixelSize: Theme.fontSizeSmall
+                        font.pixelSize: 12
                     }
 
                     TextField {
                         id: password
                         Layout.fillWidth: true
-                        implicitHeight: 40
+                        implicitHeight: 44
+                        radius: 22
+                        border.color: Theme.accentLine
+                        input.anchors.leftMargin: 16
+                        input.anchors.rightMargin: 44
                         enabled: !win.busy
                         placeholder: (win.flow?.inputPrompt || "Password").replace(/:\s*$/, "")
-                        echoMode: (win.flow?.responseVisible ?? false) ? TextInput.Normal : TextInput.Password
+                        echoMode: (win.reveal || (win.flow?.responseVisible ?? false)) ? TextInput.Normal : TextInput.Password
                         onAccepted: win.submit()
                         input.Keys.onEscapePressed: win.cancel()
                         Component.onCompleted: focusInput()
+
+                        IconButton {
+                            visible: !(win.flow?.responseVisible ?? false)
+                            anchors.right: parent.right
+                            anchors.rightMargin: 6
+                            anchors.verticalCenter: parent.verticalCenter
+                            icon: win.reveal ? "visibility_off" : "visibility"
+                            iconSize: 18
+                            tooltip: win.reveal ? "Hide password" : "Show password"
+                            onClicked: { win.reveal = !win.reveal; password.focusInput(); }
+                        }
+                    }
+
+                    // Details: the polkit action id.
+                    ColumnLayout {
+                        visible: (win.flow?.actionId ?? "") !== ""
+                        Layout.fillWidth: true
+                        spacing: 4
+                        RowLayout {
+                            spacing: 4
+                            Icon { icon: win.detailsOpen ? "expand_more" : "chevron_right"; size: 18; color: Theme.textFaint }
+                            StyledText { text: "Details"; font.pixelSize: 13; color: Theme.textFaint }
+                            TapHandler { onTapped: win.detailsOpen = !win.detailsOpen }
+                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                        }
+                        StyledText {
+                            visible: win.detailsOpen
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 22
+                            text: win.flow?.actionId ?? ""
+                            font.family: Theme.monoFamily
+                            font.pixelSize: 12
+                            color: Theme.textDim
+                            wrapMode: Text.WrapAnywhere
+                        }
                     }
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Layout.topMargin: Theme.spaceXxs
-                        spacing: Theme.spaceXs
-                        Item { Layout.fillWidth: true }
+                        Layout.topMargin: 4
+                        spacing: 8
 
                         Rectangle {
-                            implicitWidth: cancelText.implicitWidth + 2 * Theme.spaceS
-                            implicitHeight: 36
-                            radius: height / 2
-                            color: cancelMouse.containsMouse ? Theme.buttonHover : Theme.button
-                            StyledText { id: cancelText; anchors.centerIn: parent; text: "Cancel" }
+                            Layout.fillWidth: true
+                            implicitHeight: 40
+                            radius: 20
+                            color: cancelMouse.containsMouse ? Theme.componentHover : Theme.component
+                            border.width: 1
+                            border.color: Theme.alpha(Theme.text, 0.06)
+                            StyledText { anchors.centerIn: parent; text: "Cancel"; font.weight: Font.Medium }
                             MouseArea {
                                 id: cancelMouse
                                 anchors.fill: parent
@@ -148,12 +222,12 @@ Scope {
                             }
                         }
                         Rectangle {
-                            implicitWidth: okText.implicitWidth + 2 * Theme.spaceS
-                            implicitHeight: 36
-                            radius: height / 2
+                            Layout.fillWidth: true
+                            implicitHeight: 40
+                            radius: 20
                             color: okMouse.containsMouse ? Theme.accentHover : Theme.accent
                             opacity: win.busy ? 0.6 : 1
-                            StyledText { id: okText; anchors.centerIn: parent; text: win.busy ? "Checking…" : "Authenticate"; color: Theme.fgOnAccent; font.weight: Font.DemiBold }
+                            StyledText { anchors.centerIn: parent; text: win.busy ? "Checking…" : "Authenticate"; color: Theme.fgOnAccent; font.weight: Font.Medium }
                             MouseArea {
                                 id: okMouse
                                 anchors.fill: parent

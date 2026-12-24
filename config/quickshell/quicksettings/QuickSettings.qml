@@ -51,7 +51,7 @@ Scope {
         PanelWindow {
             id: win
 
-            readonly property string preferredScreen: QuickSettingsState.targetScreen || (Hyprland.focusedMonitor?.name ?? "")
+            readonly property string preferredScreen: QuickSettingsState.targetScreen
             screen: Quickshell.screens.find(s => s.name === preferredScreen) ?? Quickshell.screens[0] ?? null
             visible: !QuickSettingsState.asWindow && (root.open || root.cardOpacity > 0)
             color: "transparent"
@@ -63,7 +63,7 @@ Scope {
             exclusiveZone: 0
             readonly property int maxPanelHeight: Math.max(200, (screen?.height ?? 900) - margins.top - Theme.spaceL)
             property bool allowHeightAnim: false
-            implicitWidth: 400
+            implicitWidth: 392
             implicitHeight: maxPanelHeight
 
             WlrLayershell.namespace: "hcs-quicksettings"
@@ -105,10 +105,10 @@ Scope {
                 title: "HCS — Quick Settings"
                 visible: root.open && QuickSettingsState.asWindow
                 readonly property int targetH: Math.max(200, Math.min(Math.ceil(card.implicitHeight), 740))
-                implicitWidth: 400
+                implicitWidth: 392
                 implicitHeight: targetH
-                minimumSize: Qt.size(400, targetH)
-                maximumSize: Qt.size(400, targetH)
+                minimumSize: Qt.size(392, targetH)
+                maximumSize: Qt.size(392, targetH)
                 color: "transparent"
                 onVisibleChanged: if (visible) Qt.callLater(() => card.forceActiveFocus())
                 onClosed: if (root.open) root.dismiss()
@@ -119,7 +119,7 @@ Scope {
                 parent: QuickSettingsState.asWindow ? floatWin.contentItem : win.contentItem
                 x: 0
                 y: 0
-                width: parent ? parent.width : 400
+                width: parent ? parent.width : 392
                 height: QuickSettingsState.asWindow
                     ? (parent ? parent.height : floatWin.targetH)
                     : Math.min(Math.ceil(implicitHeight), win.maxPanelHeight)
@@ -127,14 +127,16 @@ Scope {
                     enabled: !QuickSettingsState.asWindow && win.allowHeightAnim
                     NumberAnimation { duration: Theme.animNormal; easing.type: Easing.OutCubic }
                 }
-                implicitHeight: col.implicitHeight + 2 * Theme.spaceS
-                radius: QuickSettingsState.asWindow ? 0 : Theme.radiusM
+                implicitHeight: col.implicitHeight + 28
+                radius: QuickSettingsState.asWindow ? 0 : Theme.radiusL
                 color: Theme.popupBg
                 border.color: Theme.popupBorder
                 border.width: QuickSettingsState.asWindow ? 0 : Theme.popupBorderWidth
                 clip: true
                 focus: true
                 Keys.onEscapePressed: root.dismiss()
+                Keys.onLeftPressed: pager.step(-1)
+                Keys.onRightPressed: pager.step(1)
 
                 opacity: QuickSettingsState.asWindow ? 1 : root.cardOpacity
                 scale: (QuickSettingsState.asWindow || root.open) ? 1.0 : 0.97
@@ -147,161 +149,319 @@ Scope {
 
                 ColumnLayout {
                     id: col
-                    x: Theme.spaceS
-                    y: Theme.spaceS
-                    width: parent.width - 2 * Theme.spaceS
-                    spacing: Theme.spaceXs
+                    x: 14
+                    y: 14
+                    width: parent.width - 28
+                    spacing: 12
 
-                    // ---- toggles ----
-                    GridLayout {
+                    // ---- header: battery, capture, settings, power ----
+                    RowLayout {
                         Layout.fillWidth: true
-                        columns: 2
-                        columnSpacing: Theme.spaceXs
-                        rowSpacing: Theme.spaceXs
+                        Layout.leftMargin: 2
+                        spacing: Theme.spaceXxs
 
-                        QuickTile {
-                            icon: Net.wiredConnected ? "lan" : (!Net.wifiAvailable ? "lan" : (Net.wifiEnabled ? "wifi" : "wifi_off"))
-                            title: (Net.wiredConnected || !Net.wifiAvailable) ? "Ethernet" : "Wi-Fi"
-                            subtitle: (Net.wiredConnected ? "Connected"
-                                    : !Net.wifiAvailable ? "Disconnected"
-                                    : !Net.wifiEnabled ? "Off"
-                                    : Net.activeWifi ? Net.activeWifi.name : "Not connected")
-                                    + (Net.vpnConnected ? " · VPN" : "")
-                            checked: Net.wiredConnected || (Net.wifiAvailable && Net.wifiEnabled)
-                            detail: true
-                            onClicked: (Net.wiredConnected || !Net.wifiAvailable) ? root.openPopup("network", win.screenName) : Net.setWifiEnabled(!Net.wifiEnabled)
-                            onDetailClicked: root.openPopup("network", win.screenName)
+                        Icon {
+                            visible: Battery.available
+                            icon: Battery.icon
+                            filled: true
+                            size: 20
+                            color: Battery.charging ? Theme.accent : Theme.text
                         }
-                        QuickTile {
-                            visible: Bt.available
-                            icon: Bt.icon
-                            title: "Bluetooth"
-                            subtitle: !Bt.enabled ? "Off"
-                                    : Bt.connected.length === 1 ? (Bt.connected[0].name + (Bt.primaryBattery >= 0 ? ` · ${Bt.primaryBattery}%` : ""))
-                                    : Bt.connected.length > 1 ? Bt.connected.length + " devices"
-                                    : "On"
-                            checked: Bt.enabled
-                            enabled: Bt.available
-                            detail: true
-                            onClicked: Bt.toggle()
-                            onDetailClicked: root.openPopup("bluetooth", win.screenName)
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: Theme.spaceXxs
+                            StyledText {
+                                visible: Battery.available
+                                text: Math.round(Battery.percent * 100) + "%"
+                                font.pixelSize: 15
+                                font.weight: Font.Medium
+                                font.features: { "tnum": 1 }
+                            }
+                            StyledText {
+                                visible: Battery.available
+                                Layout.fillWidth: true
+                                text: Battery.status
+                                font.pixelSize: 12
+                                color: Theme.textFaint
+                                elide: Text.ElideRight
+                            }
+                            Item { visible: !Battery.available; Layout.fillWidth: true }
                         }
-                        QuickTile {
-                            icon: "nightlight"
-                            title: "Night light"
-                            subtitle: NightLight.mode === "auto"
-                                      ? (NightLight.active ? "On (schedule)" : (NightLight.scheduleText ? "Auto " + NightLight.scheduleText : "Auto"))
-                                      : NightLight.active ? NightLight.temperature + " K" : "Off"
-                            checked: NightLight.active
-                            enabled: NightLight.available
-                            detail: true
-                            onClicked: NightLight.toggle()
-                            onDetailClicked: root.openPopup("nightlight", win.screenName)
+
+                        IconButton {
+                            visible: Recorder.recording
+                            implicitWidth: 36; implicitHeight: 36; iconSize: 19
+                            icon: "stop_circle"
+                            filled: true
+                            highlighted: true
+                            tooltip: "Stop Recording"
+                            onClicked: { root.dismiss(); Recorder.stopRecording(); }
                         }
-                        QuickTile {
-                            icon: Notifs.dnd ? "notifications_off" : "notifications"
-                            title: "Do not disturb"
-                            subtitle: Notifs.dnd ? "On" : (Notifs.history.length > 0 ? Notifs.history.length + " notifications" : "Off")
-                            checked: Notifs.dnd
-                            detail: true
-                            onClicked: Notifs.toggleDnd()
-                            onDetailClicked: root.openPopup("notifications", win.screenName)
+                        IconButton {
+                            implicitWidth: 36; implicitHeight: 36; iconSize: 19
+                            tonal: true
+                            icon: "screenshot_region"
+                            tooltip: "Screenshot & Recording"
+                            onClicked: Recorder.openOverlayFromQuickSettings("shot", win.screenName, QuickSettingsState.asWindow)
                         }
-                        QuickTile {
-                            icon: "coffee"
-                            title: "Caffeine"
-                            subtitle: Idle.caffeine ? Idle.statusText : "Off"
-                            checked: Idle.caffeine
-                            detail: true
-                            onClicked: Idle.toggle()
-                            onDetailClicked: root.openPopup("caffeine", win.screenName)
+                        IconButton {
+                            implicitWidth: 36; implicitHeight: 36; iconSize: 19
+                            tonal: true
+                            icon: "settings"
+                            tooltip: "HCS Settings"
+                            onClicked: { root.dismiss(); SettingsState.open = true; }
                         }
-                        QuickTile {
-                            visible: Brightness.kbdAvailable
-                            icon: "keyboard"
-                            title: "Keyboard light"
-                            subtitle: Brightness.kbdLevel === 0 ? "Off"
-                                    : Brightness.kbdMax === 2 ? (Brightness.kbdLevel === 1 ? "Low" : "High")
-                                    : "Level " + Brightness.kbdLevel
-                            checked: Brightness.kbdLevel > 0
-                            enabled: Brightness.kbdAvailable
-                            onClicked: Brightness.cycleKbd()
-                        }
-                        QuickTile {
-                            icon: Hypr.layout === "scrolling" ? "view_column" : "view_quilt"
-                            title: "Layout"
-                            subtitle: Hypr.layout.charAt(0).toUpperCase() + Hypr.layout.slice(1)
-                            checked: Hypr.layout === "scrolling"
-                            detail: true
-                            onClicked: Hypr.toggleLayout()
-                            onDetailClicked: root.openPopup("layout", win.screenName)
-                        }
-                        QuickTile {
-                            visible: PowerProfile.available
-                            icon: PowerProfile.icon
-                            title: "Power mode"
-                            readonly property string modeTag: PowerProfile.mode === "low-power" ? "Saver"
-                                                            : PowerProfile.mode === "performance" ? "Perf"
-                                                            : "Bal"
-                            subtitle: (PowerProfile.manual ? "Manual · " : "Auto · ") + modeTag
-                            checked: PowerProfile.mode === "performance"
-                            detail: true
-                            onClicked: PowerProfile.cycle()
-                            onDetailClicked: root.openPopup("battery", win.screenName)
+                        IconButton {
+                            implicitWidth: 36; implicitHeight: 36; iconSize: 19
+                            tonal: true
+                            icon: "power_settings_new"
+                            tooltip: "Power Menu"
+                            onClicked: PowerMenu.show()
                         }
                     }
 
-                    // ---- sliders ----
-                    Rectangle {
+                    // ---- toggles: two pages, swipe horizontally or click the dots ----
+                    Item {
+                        id: pager
                         Layout.fillWidth: true
-                        implicitHeight: sliders.implicitHeight + 2 * Theme.spaceXs
-                        radius: Theme.radiusM
-                        color: Theme.component
+                        property int page: 0
+                        readonly property int pageCount: page2.visibleTiles > 0 ? 2 : 1
+                        onPageCountChanged: if (page >= pageCount) page = 0
+                        implicitHeight: page === 0 ? page1.implicitHeight : page2.implicitHeight
+                        Behavior on implicitHeight {
+                            enabled: win.allowHeightAnim
+                            NumberAnimation { duration: Theme.animNormal; easing.type: Easing.OutCubic }
+                        }
+                        clip: true
 
-                        ColumnLayout {
-                            id: sliders
-                            anchors.fill: parent
-                            anchors.margins: Theme.spaceXs
-                            spacing: Theme.spaceXxs
+                        property real offset: -page * (width + 12)
+                        Behavior on offset { NumberAnimation { duration: Theme.animNormal; easing.type: Easing.OutCubic } }
 
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: Theme.spaceXs
-                                IconButton { icon: Audio.icon; onClicked: Audio.toggleMute() }
-                                StyledSlider {
-                                    Layout.fillWidth: true
-                                    to: Audio.maxVolume
-                                    value: Audio.volume
-                                    enabled: !Audio.muted
-                                    onMoved: v => Audio.setVolume(v)
-                                }
-                                IconButton { icon: "chevron_right"; onClicked: root.openPopup("volume", win.screenName) }
+                        function step(dir: int) { page = Math.max(0, Math.min(pageCount - 1, page + dir)); }
+
+                        property real _acc: 0
+                        property double _last: 0
+                        WheelHandler {
+                            orientation: Qt.Horizontal
+                            onWheel: e => {
+                                const d = e.angleDelta.x !== 0 ? e.angleDelta.x : e.pixelDelta.x * 2;
+                                if (d === 0) return;
+                                if (pager._acc !== 0 && (d > 0) !== (pager._acc > 0)) pager._acc = 0;
+                                pager._acc += d;
+                                if (Math.abs(pager._acc) < 120) return;
+                                const now = Date.now();
+                                const dir = pager._acc < 0 ? 1 : -1;
+                                pager._acc = 0;
+                                if (now - pager._last < 350) return;
+                                pager._last = now;
+                                pager.step(dir);
                             }
-                            RowLayout {
-                                visible: !!Audio.source
-                                Layout.fillWidth: true
-                                spacing: Theme.spaceXs
-                                IconButton { icon: Audio.micMuted ? "mic_off" : "mic"; onClicked: Audio.toggleMicMute() }
-                                StyledSlider {
-                                    Layout.fillWidth: true
-                                    to: 1
-                                    value: Audio.micVolume
-                                    enabled: !Audio.micMuted
-                                    onMoved: v => Audio.setNodeVolume(Audio.source, v)
-                                }
-                                Item { implicitWidth: 32 }
+                        }
+
+                        GridLayout {
+                            id: page1
+                            x: pager.offset
+                            width: pager.width
+                            columns: 2
+                            columnSpacing: 8
+                            rowSpacing: 8
+
+                            QuickTile {
+                                icon: Net.wiredConnected ? "lan" : (!Net.wifiAvailable ? "lan" : (Net.wifiEnabled ? "wifi" : "wifi_off"))
+                                title: (Net.wiredConnected || !Net.wifiAvailable) ? "Ethernet" : "Wi-Fi"
+                                subtitle: (Net.wiredConnected ? "Connected"
+                                        : !Net.wifiAvailable ? "Disconnected"
+                                        : !Net.wifiEnabled ? "Off"
+                                        : Net.activeWifi ? Net.activeWifi.name : "Not connected")
+                                        + (Net.vpnConnected ? " · VPN" : "")
+                                checked: Net.wiredConnected || (Net.wifiAvailable && Net.wifiEnabled)
+                                detail: true
+                                onClicked: (Net.wiredConnected || !Net.wifiAvailable) ? root.openPopup("network", win.screenName) : Net.setWifiEnabled(!Net.wifiEnabled)
+                                onDetailClicked: root.openPopup("network", win.screenName)
                             }
-                            RowLayout {
-                                visible: Brightness.available
-                                Layout.fillWidth: true
-                                spacing: Theme.spaceXs
-                                IconButton { icon: "brightness_6"; onClicked: root.openPopup("display", win.screenName) }
-                                StyledSlider {
-                                    Layout.fillWidth: true
-                                    value: Brightness.value
-                                    onMoved: v => Brightness.set(v)
+                            QuickTile {
+                                visible: Bt.available
+                                icon: Bt.icon
+                                title: "Bluetooth"
+                                subtitle: !Bt.enabled ? "Off"
+                                        : Bt.connected.length === 1 ? (Bt.connected[0].name + (Bt.primaryBattery >= 0 ? ` · ${Bt.primaryBattery}%` : ""))
+                                        : Bt.connected.length > 1 ? Bt.connected.length + " devices"
+                                        : "On"
+                                checked: Bt.enabled
+                                enabled: Bt.available
+                                detail: true
+                                onClicked: Bt.toggle()
+                                onDetailClicked: root.openPopup("bluetooth", win.screenName)
+                            }
+                            QuickTile {
+                                icon: "bedtime"
+                                title: "Night light"
+                                subtitle: NightLight.mode === "auto"
+                                          ? (NightLight.active ? "On (schedule)" : (NightLight.scheduleText ? "Auto " + NightLight.scheduleText : "Auto"))
+                                          : NightLight.active ? NightLight.temperature + " K" : "Off"
+                                checked: NightLight.active
+                                enabled: NightLight.available
+                                detail: true
+                                onClicked: NightLight.toggle()
+                                onDetailClicked: root.openPopup("nightlight", win.screenName)
+                            }
+                            QuickTile {
+                                icon: "do_not_disturb_on"
+                                title: "Do not disturb"
+                                subtitle: Notifs.dnd ? "On" : (Notifs.history.length > 0 ? Notifs.history.length + " notifications" : "Off")
+                                checked: Notifs.dnd
+                                detail: true
+                                onClicked: Notifs.toggleDnd()
+                                onDetailClicked: root.openPopup("notifications", win.screenName)
+                            }
+                            QuickTile {
+                                icon: "coffee"
+                                title: "Caffeine"
+                                subtitle: Idle.caffeine ? Idle.statusText : "Off"
+                                checked: Idle.caffeine
+                                detail: true
+                                onClicked: Idle.toggle()
+                                onDetailClicked: root.openPopup("caffeine", win.screenName)
+                            }
+                            QuickTile {
+                                visible: PowerProfile.available
+                                icon: PowerProfile.icon
+                                title: "Power mode"
+                                readonly property string modeName: PowerProfile.mode === "low-power" ? "Saver"
+                                                                 : PowerProfile.mode === "performance" ? "Performance"
+                                                                 : "Balanced"
+                                subtitle: modeName + (PowerProfile.manual ? "" : " · Auto")
+                                checked: PowerProfile.mode === "performance"
+                                detail: true
+                                onClicked: PowerProfile.cycle()
+                                onDetailClicked: root.openPopup("battery", win.screenName)
+                            }
+                        }
+
+                        GridLayout {
+                            id: page2
+                            x: pager.offset + pager.width + 12
+                            width: pager.width
+                            columns: 2
+                            columnSpacing: 8
+                            rowSpacing: 8
+                            readonly property int visibleTiles: (kbdTile.visible ? 1 : 0) + 1
+
+                            QuickTile {
+                                id: kbdTile
+                                visible: Brightness.kbdAvailable
+                                icon: "keyboard"
+                                title: "Keyboard light"
+                                subtitle: Brightness.kbdLevel === 0 ? "Off"
+                                        : Brightness.kbdMax === 2 ? (Brightness.kbdLevel === 1 ? "Low" : "High")
+                                        : "Level " + Brightness.kbdLevel
+                                checked: Brightness.kbdLevel > 0
+                                enabled: Brightness.kbdAvailable
+                                onClicked: Brightness.cycleKbd()
+                            }
+                            QuickTile {
+                                icon: Hypr.layout === "scrolling" ? "view_column" : "view_quilt"
+                                title: "Layout"
+                                subtitle: Hypr.layout.charAt(0).toUpperCase() + Hypr.layout.slice(1)
+                                checked: Hypr.layout === "scrolling"
+                                detail: true
+                                onClicked: Hypr.toggleLayout()
+                                onDetailClicked: root.openPopup("layout", win.screenName)
+                            }
+                        }
+                    }
+
+                    // Page dots
+                    Row {
+                        visible: pager.pageCount > 1
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: -4
+                        Layout.bottomMargin: -4
+                        spacing: 0
+                        Repeater {
+                            model: pager.pageCount
+                            delegate: Item {
+                                required property int index
+                                width: dot.width + 6
+                                height: 14
+                                Rectangle {
+                                    id: dot
+                                    anchors.centerIn: parent
+                                    width: pager.page === parent.index ? 14 : 5
+                                    height: 5
+                                    radius: 2.5
+                                    color: pager.page === parent.index ? Theme.textDim : Theme.alpha(Theme.text, 0.25)
+                                    Behavior on width { NumberAnimation { duration: Theme.animFast } }
                                 }
-                                Item { implicitWidth: 32 }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    anchors.margins: -4
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: pager.page = parent.index
+                                }
+                            }
+                        }
+                    }
+
+                    // ---- level sliders (white fill, icon inside; chevron opens the device menu) ----
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            StyledSlider {
+                                Layout.fillWidth: true
+                                level: true
+                                icon: Audio.icon
+                                iconClickable: true
+                                dimmed: Audio.muted
+                                to: Audio.maxVolume
+                                value: Audio.volume
+                                onMoved: v => Audio.setVolume(v)
+                                onIconClicked: Audio.toggleMute()
+                            }
+                            IconButton {
+                                implicitWidth: 28; implicitHeight: 28; iconSize: 18
+                                icon: "chevron_right"
+                                tooltip: "Sound"
+                                onClicked: root.openPopup("volume", win.screenName)
+                            }
+                        }
+                        RowLayout {
+                            visible: !!Audio.source
+                            Layout.fillWidth: true
+                            spacing: 8
+                            StyledSlider {
+                                Layout.fillWidth: true
+                                level: true
+                                icon: Audio.micMuted ? "mic_off" : "mic"
+                                iconClickable: true
+                                dimmed: Audio.micMuted
+                                to: 1
+                                value: Audio.micVolume
+                                onMoved: v => Audio.setNodeVolume(Audio.source, v)
+                                onIconClicked: Audio.toggleMicMute()
+                            }
+                            Item { implicitWidth: 28 }
+                        }
+                        RowLayout {
+                            visible: Brightness.available
+                            Layout.fillWidth: true
+                            spacing: 8
+                            StyledSlider {
+                                Layout.fillWidth: true
+                                level: true
+                                icon: "light_mode"
+                                value: Brightness.value
+                                onMoved: v => Brightness.set(v)
+                            }
+                            IconButton {
+                                implicitWidth: 28; implicitHeight: 28; iconSize: 18
+                                icon: "chevron_right"
+                                tooltip: "Display"
+                                onClicked: root.openPopup("display", win.screenName)
                             }
                         }
                     }
@@ -367,62 +527,6 @@ Scope {
 
                     // ---- media ----
                     MediaCard {}
-
-                    // ---- footer: battery, capture, record, settings, lock, power ----
-                    RowLayout {
-                        Layout.fillWidth: true
-                        Layout.topMargin: Theme.spaceXxxs
-                        spacing: Theme.spaceXxs
-
-                        Icon {
-                            visible: Battery.available
-                            icon: Battery.icon
-                            filled: true
-                            color: Battery.charging ? Theme.accent : Theme.text
-                        }
-                        StyledText {
-                            visible: Battery.available
-                            Layout.fillWidth: true
-                            text: Math.round(Battery.percent * 100) + "% · " + Battery.status
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.textDim
-                            elide: Text.ElideRight
-                        }
-                        Item { visible: !Battery.available; Layout.fillWidth: true }
-
-                        IconButton {
-                            icon: "photo_camera"
-                            tooltip: "Screenshot & Capture"
-                            onClicked: Recorder.openOverlayFromQuickSettings("shot", win.screenName, QuickSettingsState.asWindow)
-                        }
-                        IconButton {
-                            icon: Recorder.recording ? "stop_circle" : "videocam"
-                            tooltip: Recorder.recording ? "Stop Recording" : "Screen Recorder"
-                            onClicked: {
-                                if (Recorder.recording) {
-                                    root.dismiss();
-                                    Recorder.stopRecording();
-                                } else {
-                                    Recorder.openOverlayFromQuickSettings("record", win.screenName, QuickSettingsState.asWindow);
-                                }
-                            }
-                        }
-                        IconButton {
-                            icon: "settings"
-                            tooltip: "HCS Settings"
-                            onClicked: { root.dismiss(); SettingsState.open = true; }
-                        }
-                        IconButton {
-                            icon: "lock"
-                            tooltip: "Lock Screen"
-                            onClicked: { root.dismiss(); Quickshell.execDetached(["loginctl", "lock-session"]); }
-                        }
-                        IconButton {
-                            icon: "power_settings_new"
-                            tooltip: "Power Menu"
-                            onClicked: root.openPopup("power", win.screenName)
-                        }
-                    }
                 }
             }
         }

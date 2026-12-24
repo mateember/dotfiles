@@ -1,7 +1,7 @@
 import QtQuick
 import qs
 
-// Single-line text input in COSMIC style.
+// Single-line text input: soft fill, hairline border, accent ring while focused.
 Rectangle {
     id: root
 
@@ -21,7 +21,7 @@ Rectangle {
     radius: Theme.radiusS
     color: Theme.component
     border.width: 1
-    border.color: input.activeFocus ? Theme.accent : "transparent"
+    border.color: input.activeFocus ? Theme.accentLine : Theme.alpha(Theme.text, 0.06)
 
     TextInput {
         id: input
@@ -42,6 +42,6 @@ Rectangle {
         anchors.fill: input
         visible: input.text === ""
         text: root.placeholder
-        color: Theme.textDim
+        color: Theme.textFaint
     }
 }

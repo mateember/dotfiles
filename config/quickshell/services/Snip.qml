@@ -58,14 +58,12 @@ Singleton {
 
         const hadShellUi = Boolean(waitForShell)
             || Popups.current !== ""
+            || Popups.launcherOpen
             || QuickSettingsState.open
             || Recorder.overlayOpen
             || Hypr.overviewOpen;
 
-        Popups.hide();
-        QuickSettingsState.hide();
-        Recorder.hideOverlay();
-        Hypr.closeOverview();
+        Popups.closeModals("snip");
         WidgetHistory.clear();
 
         root._pendingMode = m;

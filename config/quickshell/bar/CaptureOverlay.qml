@@ -7,10 +7,51 @@ import qs
 import qs.components
 import qs.services
 
-// Interactive Screenshot & Screen Recording overlay.
+// Screenshot & screen recording launcher: one 48px toolbar over the dimmed desktop.
+// Pick Region / Window / Screen, then the camera (screenshot) or the red dot (record).
+// The action (copy / save / annotate), delay and recording audio cycle on click.
 // Triggered via `qs ipc call capture toggle` (SUPER + Print), Quick Settings, Display menu, or `!capture`.
 Scope {
     id: root
+
+    // Toolbar selection: "region" | "window" | "screen".
+    property string mode: "region"
+
+    readonly property var actions: [
+        { id: "copy", icon: "content_copy", label: "Copy" },
+        { id: "save", icon: "save", label: "Save" },
+        { id: "annotate", icon: "edit", label: "Annotate" }
+    ]
+    readonly property var audios: [
+        { id: "none", icon: "mic_off", tip: "Record without audio" },
+        { id: "system", icon: "volume_up", tip: "Record system audio" },
+        { id: "mic", icon: "mic", tip: "Record the microphone" }
+    ]
+    readonly property var delays: [0, 3, 5]
+
+    function cycle(list: var, cur: var, key: string): var {
+        const i = list.findIndex(x => (key ? x[key] : x) === cur);
+        const next = list[(i + 1) % list.length];
+        return key ? next[key] : next;
+    }
+
+    function shoot() { Recorder.takeScreenshot(root.mode === "screen" ? "output" : root.mode); }
+    function record() {
+        if (Recorder.recording || Recorder.starting) {
+            Recorder.stopRecording();
+            Recorder.closeOverlay();
+        } else {
+            Recorder.startRecording(root.mode, Recorder.recordAudio);
+        }
+    }
+
+    Connections {
+        target: Recorder
+        function onOverlayOpenChanged() {
+            if (!Recorder.overlayOpen) return;
+            if (Recorder.tab === "record" && Recorder.recordMode) root.mode = Recorder.recordMode;
+        }
+    }
 
     LazyLoader {
         active: Recorder.overlayOpen
@@ -18,7 +59,7 @@ Scope {
         PanelWindow {
             id: win
 
-            screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+            screen: Quickshell.screens.find(s => s.name === Recorder.targetScreen) ?? Quickshell.screens[0] ?? null
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             exclusiveZone: 0
@@ -28,447 +69,156 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
-            Shortcut {
-                sequences: ["Escape"]
-                onActivated: Recorder.backOverlay()
-            }
-
             Rectangle {
                 anchors.fill: parent
                 color: Qt.rgba(0, 0, 0, 0.35)
+                focus: true
+                Component.onCompleted: forceActiveFocus()
                 MouseArea {
                     anchors.fill: parent
                     onClicked: Recorder.closeOverlay()
                 }
+
+                Keys.onPressed: e => {
+                    switch (e.key) {
+                    case Qt.Key_Escape: Recorder.backOverlay(); break;
+                    case Qt.Key_1: case Qt.Key_R: root.mode = "region"; break;
+                    case Qt.Key_2: case Qt.Key_W: root.mode = "window"; break;
+                    case Qt.Key_3: case Qt.Key_S: root.mode = "screen"; break;
+                    case Qt.Key_Return: case Qt.Key_Enter: case Qt.Key_Space: root.shoot(); break;
+                    case Qt.Key_V: root.record(); break;
+                    default: return;
+                    }
+                    e.accepted = true;
+                }
             }
 
             Rectangle {
-                id: card
-                width: Math.min(Recorder.fromQuickSettings ? 420 : 540, win.width - 2 * Theme.spaceL)
-                height: col.implicitHeight + 2 * Theme.spaceM
-                x: Recorder.fromQuickSettings
-                    ? Math.max(Theme.panelMargin, win.width - width - Theme.panelMargin)
-                    : Math.round((win.width - width) / 2)
+                id: bar
+                width: row.implicitWidth + 10
+                height: 48
+                radius: 24
+                x: Math.round((win.width - width) / 2)
                 y: Recorder.fromQuickSettings
                     ? Theme.panelMargin + Theme.barHeight + Theme.popupGap
-                    : Math.round(win.height - height - win.height * 0.12)
-                radius: Recorder.fromQuickSettings ? Theme.radiusM : Theme.radiusL
+                    : win.height - height - 32
                 color: Theme.popupBg
                 border.color: Theme.popupBorder
                 border.width: Theme.popupBorderWidth
 
                 MouseArea { anchors.fill: parent }
 
-                ColumnLayout {
-                    id: col
-                    anchors.fill: parent
-                    anchors.margins: Theme.spaceM
-                    spacing: Theme.spaceS
+                RowLayout {
+                    id: row
+                    anchors.centerIn: parent
+                    spacing: 2
 
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: Theme.spaceXs
-
-                        IconButton {
-                            visible: WidgetHistory.canGoBack
-                            icon: "arrow_back"
-                            onClicked: Recorder.backOverlay()
-                        }
-
-                        Rectangle {
-                            Layout.fillWidth: true
-                            implicitHeight: 38
-                            radius: 19
-                            color: Theme.surface1
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.margins: 3
-                                spacing: 4
-
-                                Repeater {
-                                    model: [
-                                        { id: "shot", icon: "photo_camera", label: "Screenshot" },
-                                        { id: "record", icon: "videocam", label: Recorder.recording ? "Recording (" + Recorder.formattedTime + ")" : "Screen Record" }
-                                    ]
-                                    delegate: Rectangle {
-                                        id: tabBtn
-                                        required property var modelData
-                                        readonly property bool selected: Recorder.tab === modelData.id
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        radius: 16
-                                        color: selected ? Theme.accent : (tabMouse.containsMouse ? Theme.componentHover : "transparent")
-
-                                        RowLayout {
-                                            anchors.centerIn: parent
-                                            spacing: 6
-                                            Icon {
-                                                icon: tabBtn.modelData.icon
-                                                size: 18
-                                                color: tabBtn.selected ? Theme.fgOnAccent : Theme.text
-                                            }
-                                            StyledText {
-                                                text: tabBtn.modelData.label
-                                                font.weight: Font.DemiBold
-                                                color: tabBtn.selected ? Theme.fgOnAccent : Theme.text
-                                            }
-                                        }
-
-                                        MouseArea {
-                                            id: tabMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: Recorder.tab = tabBtn.modelData.id
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        IconButton {
-                            icon: "close"
-                            onClicked: Recorder.closeOverlay()
-                        }
+                    ToolbarButton {
+                        visible: WidgetHistory.canGoBack
+                        icon: "arrow_back"
+                        tooltip: "Back"
+                        onClicked: Recorder.backOverlay()
                     }
 
+                    Repeater {
+                        model: [
+                            { id: "region", icon: "screenshot_region", label: "Region" },
+                            { id: "window", icon: "select_window", label: "Window" },
+                            { id: "screen", icon: "fullscreen", label: "Screen" }
+                        ]
+                        delegate: ToolbarButton {
+                            required property var modelData
+                            icon: modelData.icon
+                            label: modelData.label
+                            selected: root.mode === modelData.id
+                            enabled: !Recorder.recording
+                            onClicked: root.mode = modelData.id
+                        }
+                    }
+                    ToolbarButton {
+                        icon: "colorize"
+                        tooltip: "Pick a color (copies #HEX)"
+                        onClicked: { Recorder.closeOverlay(); ColorPicker.pick(); }
+                    }
+
+                    Rectangle { implicitWidth: 1; implicitHeight: 22; Layout.leftMargin: 5; Layout.rightMargin: 5; color: Theme.popupBorder }
+
+                    ToolbarButton {
+                        readonly property var act: root.actions.find(a => a.id === Recorder.shotAction) ?? root.actions[0]
+                        icon: act.icon
+                        label: act.label
+                        trailingIcon: "expand_more"
+                        tooltip: "After the screenshot: click to change"
+                        onClicked: Recorder.shotAction = root.cycle(root.actions, Recorder.shotAction, "id")
+                    }
+                    ToolbarButton {
+                        icon: Recorder.shotDelay > 0 ? "timer" : "timer_off"
+                        badge: Recorder.shotDelay > 0 ? Recorder.shotDelay + "s" : ""
+                        selected: Recorder.shotDelay > 0
+                        tooltip: "Screenshot delay"
+                        onClicked: Recorder.shotDelay = root.cycle(root.delays, Recorder.shotDelay, "")
+                    }
+                    ToolbarButton {
+                        readonly property var aud: root.audios.find(a => a.id === Recorder.recordAudio) ?? root.audios[0]
+                        icon: aud.icon
+                        selected: Recorder.recordAudio !== "none"
+                        enabled: !Recorder.recording
+                        tooltip: aud.tip
+                        onClicked: Recorder.recordAudio = root.cycle(root.audios, Recorder.recordAudio, "id")
+                    }
+
+                    Rectangle { implicitWidth: 1; implicitHeight: 22; Layout.leftMargin: 5; Layout.rightMargin: 5; color: Theme.popupBorder }
+
+                    ToolbarButton {
+                        primary: true
+                        icon: "photo_camera"
+                        enabled: !Recorder.recording
+                        tooltip: "Take screenshot (Enter)"
+                        onClicked: root.shoot()
+                    }
+
+                    // Record / stop. While recording it shows the elapsed time.
                     Rectangle {
-                        visible: Recorder.recording
-                        Layout.fillWidth: true
-                        implicitHeight: 48
-                        radius: Theme.radiusM
-                        color: Qt.rgba(Theme.danger.r, Theme.danger.g, Theme.danger.b, 0.18)
-                        border.color: Theme.danger
-                        border.width: 1
-
+                        Layout.leftMargin: 4
+                        implicitHeight: 38
+                        implicitWidth: Recorder.recording ? recRow.implicitWidth + 24 : 38
+                        radius: 19
+                        color: recMouse.containsMouse ? Theme.alpha(Theme.text, 0.14) : Theme.alpha(Theme.text, 0.09)
+                        Behavior on color { ColorAnimation { duration: Theme.animFast } }
                         RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.spaceS
-                            anchors.rightMargin: Theme.spaceS
-                            spacing: Theme.spaceXs
-
+                            id: recRow
+                            anchors.centerIn: parent
+                            spacing: 8
                             Rectangle {
-                                width: 10
-                                height: 10
-                                radius: 5
-                                color: Theme.danger
+                                implicitWidth: 14
+                                implicitHeight: 14
+                                radius: Recorder.recording ? 3 : 7
+                                color: Theme.destructive
                             }
                             StyledText {
-                                Layout.fillWidth: true
-                                text: "Recording in progress · " + Recorder.formattedTime
-                                font.weight: Font.DemiBold
+                                visible: Recorder.recording
+                                text: Recorder.formattedTime
+                                font.pixelSize: 13
                                 font.features: { "tnum": 1 }
                             }
-                            Rectangle {
-                                implicitWidth: stopRow.implicitWidth + 2 * Theme.spaceS
-                                implicitHeight: 32
-                                radius: 16
-                                color: stopMouse.containsMouse ? Qt.lighter(Theme.danger, 1.1) : Theme.danger
-
-                                RowLayout {
-                                    id: stopRow
-                                    anchors.centerIn: parent
-                                    spacing: 6
-                                    Icon { icon: "stop_circle"; size: 16; color: "#000000" }
-                                    StyledText {
-                                        text: "Stop & Save"
-                                        font.pixelSize: Theme.fontSizeSmall
-                                        font.weight: Font.Bold
-                                        color: "#000000"
-                                    }
-                                }
-                                MouseArea {
-                                    id: stopMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        Recorder.stopRecording();
-                                        Recorder.closeOverlay();
-                                    }
-                                }
-                            }
                         }
-                    }
-
-                    RowLayout {
-                        visible: Recorder.tab === "shot"
-                        Layout.fillWidth: true
-                        spacing: Theme.spaceXs
-
-                        Repeater {
-                            model: [
-                                { mode: "region", icon: "screenshot_region", label: "Region", sub: "Drag area" },
-                                { mode: "window", icon: "select_window", label: "Window", sub: "Pick window" },
-                                { mode: "output", icon: "fullscreen", label: "Screen", sub: "Focused display" },
-                                { mode: "color", icon: "colorize", label: "Color", sub: "Copy #HEX" }
-                            ]
-                            delegate: Rectangle {
-                                id: shotTile
-                                required property var modelData
-                                Layout.fillWidth: true
-                                implicitHeight: 88
-                                radius: Theme.radiusM
-                                color: shotTileMouse.containsMouse ? Theme.componentHover : Theme.component
-                                border.color: shotTileMouse.containsMouse ? Theme.accent : "transparent"
-                                border.width: 1
-
-                                ColumnLayout {
-                                    anchors.centerIn: parent
-                                    spacing: 3
-                                    Icon {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        icon: shotTile.modelData.icon
-                                        size: 26
-                                        color: shotTileMouse.containsMouse ? Theme.accent : Theme.text
-                                    }
-                                    StyledText {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        text: shotTile.modelData.label
-                                        font.weight: Font.DemiBold
-                                    }
-                                    StyledText {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        text: shotTile.modelData.sub
-                                        font.pixelSize: 11
-                                        color: Theme.textDim
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: shotTileMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        if (shotTile.modelData.mode === "color") {
-                                            Recorder.closeOverlay();
-                                            ColorPicker.pick();
-                                        } else {
-                                            Recorder.takeScreenshot(shotTile.modelData.mode);
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    RowLayout {
-                        visible: Recorder.tab === "shot"
-                        Layout.fillWidth: true
-                        spacing: Theme.spaceXs
-
-                        Rectangle {
-                            Layout.fillWidth: true
-                            implicitHeight: 34
-                            radius: 17
-                            color: Theme.surface1
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.margins: 3
-                                spacing: 2
-
-                                Repeater {
-                                    model: [
-                                        { id: "copy", icon: "content_copy", label: "Copy" },
-                                        { id: "save", icon: "save", label: "Save & Copy" },
-                                        { id: "annotate", icon: "Draw", label: "Annotate" }
-                                    ]
-                                    delegate: Rectangle {
-                                        id: actPill
-                                        required property var modelData
-                                        readonly property bool active: Recorder.shotAction === modelData.id
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        radius: 14
-                                        color: active ? Theme.accent : (actMouse.containsMouse ? Theme.componentHover : "transparent")
-
-                                        RowLayout {
-                                            anchors.centerIn: parent
-                                            spacing: 4
-                                            Icon {
-                                                icon: actPill.modelData.id === "annotate" ? "edit" : actPill.modelData.icon
-                                                size: 14
-                                                color: actPill.active ? Theme.fgOnAccent : Theme.text
-                                            }
-                                            StyledText {
-                                                text: actPill.modelData.label
-                                                font.pixelSize: Theme.fontSizeSmall
-                                                font.weight: actPill.active ? Font.DemiBold : Font.Normal
-                                                color: actPill.active ? Theme.fgOnAccent : Theme.text
-                                            }
-                                        }
-
-                                        MouseArea {
-                                            id: actMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: Recorder.shotAction = actPill.modelData.id
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Rectangle {
-                            implicitWidth: 138
-                            implicitHeight: 34
-                            radius: 17
-                            color: Theme.surface1
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.margins: 3
-                                spacing: 2
-
-                                Repeater {
-                                    model: [
-                                        { sec: 0, label: "Now" },
-                                        { sec: 3, label: "3s" },
-                                        { sec: 5, label: "5s" }
-                                    ]
-                                    delegate: Rectangle {
-                                        id: dlyPill
-                                        required property var modelData
-                                        readonly property bool active: Recorder.shotDelay === modelData.sec
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        radius: 14
-                                        color: active ? Theme.accent : (dlyMouse.containsMouse ? Theme.componentHover : "transparent")
-
-                                        StyledText {
-                                            anchors.centerIn: parent
-                                            text: dlyPill.modelData.label
-                                            font.pixelSize: Theme.fontSizeSmall
-                                            font.weight: dlyPill.active ? Font.DemiBold : Font.Normal
-                                            color: dlyPill.active ? Theme.fgOnAccent : Theme.text
-                                        }
-
-                                        MouseArea {
-                                            id: dlyMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: Recorder.shotDelay = dlyPill.modelData.sec
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    RowLayout {
-                        visible: Recorder.tab === "record"
-                        Layout.fillWidth: true
-                        spacing: Theme.spaceXs
-
-                        Repeater {
-                            model: [
-                                { mode: "screen", icon: "fullscreen", label: "Record Screen", sub: "Focused monitor" },
-                                { mode: "region", icon: "screenshot_region", label: "Record Region", sub: "Select area" },
-                                { mode: "window", icon: "select_window", label: "Record Window", sub: "Pick window" }
-                            ]
-                            delegate: Rectangle {
-                                id: recTile
-                                required property var modelData
-                                Layout.fillWidth: true
-                                implicitHeight: 88
-                                radius: Theme.radiusM
-                                opacity: Recorder.recording ? 0.5 : 1.0
-                                color: recTileMouse.containsMouse && !Recorder.recording ? Theme.componentHover : Theme.component
-                                border.color: recTileMouse.containsMouse && !Recorder.recording ? Theme.danger : "transparent"
-                                border.width: 1
-
-                                ColumnLayout {
-                                    anchors.centerIn: parent
-                                    spacing: 3
-                                    Icon {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        icon: recTile.modelData.icon
-                                        size: 26
-                                        color: recTileMouse.containsMouse && !Recorder.recording ? Theme.danger : Theme.text
-                                    }
-                                    StyledText {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        text: recTile.modelData.label
-                                        font.weight: Font.DemiBold
-                                    }
-                                    StyledText {
-                                        Layout.alignment: Qt.AlignHCenter
-                                        text: recTile.modelData.sub
-                                        font.pixelSize: 11
-                                        color: Theme.textDim
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: recTileMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    enabled: !Recorder.recording
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: Recorder.startRecording(recTile.modelData.mode, Recorder.recordAudio)
-                                }
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        visible: Recorder.tab === "record"
-                        Layout.fillWidth: true
-                        implicitHeight: 34
-                        radius: 17
-                        color: Theme.surface1
-
-                        RowLayout {
+                        MouseArea {
+                            id: recMouse
                             anchors.fill: parent
-                            anchors.margins: 3
-                            spacing: 2
-
-                            Repeater {
-                                model: [
-                                    { id: "none", icon: "mic_off", label: "No Audio" },
-                                    { id: "system", icon: "volume_up", label: "System Audio" },
-                                    { id: "mic", icon: "mic", label: "Microphone" }
-                                ]
-                                delegate: Rectangle {
-                                    id: audPill
-                                    required property var modelData
-                                    readonly property bool active: Recorder.recordAudio === modelData.id
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
-                                    radius: 14
-                                    color: active ? Theme.accent : (audMouse.containsMouse ? Theme.componentHover : "transparent")
-
-                                    RowLayout {
-                                        anchors.centerIn: parent
-                                        spacing: 5
-                                        Icon {
-                                            icon: audPill.modelData.icon
-                                            size: 15
-                                            color: audPill.active ? Theme.fgOnAccent : Theme.text
-                                        }
-                                        StyledText {
-                                            text: audPill.modelData.label
-                                            font.pixelSize: Theme.fontSizeSmall
-                                            font.weight: audPill.active ? Font.DemiBold : Font.Normal
-                                            color: audPill.active ? Theme.fgOnAccent : Theme.text
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        id: audMouse
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: Recorder.recordAudio = audPill.modelData.id
-                                    }
-                                }
-                            }
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onEntered: TooltipState.requestShow(parent, Recorder.recording ? "Stop and save recording" : "Record (V)", "")
+                            onExited: TooltipState.hide(parent)
+                            onPressed: TooltipState.hide(parent)
+                            onClicked: root.record()
                         }
+                    }
+
+                    ToolbarButton {
+                        Layout.leftMargin: 2
+                        icon: "close"
+                        tooltip: "Close (Esc)"
+                        onClicked: Recorder.closeOverlay()
                     }
                 }
             }

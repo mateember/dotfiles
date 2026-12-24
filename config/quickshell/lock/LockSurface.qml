@@ -38,6 +38,45 @@ Item {
         || (controller.wallpaperReady && (stage.wallpaperUrl === "" || wallImage.status === Image.Ready || wallImage.status === Image.Error))
     property bool showPassword: false
 
+    // Light text for elements drawn directly over the darkened blurred wallpaper.
+    readonly property color backdropText: "#EEEEEE"
+    readonly property color backdropTextDim: Qt.rgba(1, 1, 1, 0.72)
+    readonly property color backdropTextFaint: Qt.rgba(1, 1, 1, 0.55)
+
+    // Power action waiting for its second press ("reboot" / "poweroff").
+    property string armedPower: ""
+    Timer {
+        id: disarmTimer
+        interval: 5000
+        onTriggered: stage.armedPower = ""
+    }
+
+    // One plain sentence under the date: weather, next event time (never its title) and
+    // the unread count, each only when enabled in Settings → Lock Screen.
+    readonly property string glanceText: {
+        const parts = [];
+        if (LockConfig.showWeather && Weather.ready) {
+            const desc = String(Weather.description || "");
+            const t = Weather.formatTemp(Weather.tempC, true);
+            parts.push(desc ? desc.charAt(0).toUpperCase() + desc.slice(1) + ", " + t : t);
+        }
+        const ev = CalendarEvents.nextUp;
+        if (LockConfig.showNextEvent && ev) {
+            const now = Time.date;
+            const hm = d => Time.locale.toString(d, "HH:mm");
+            const sameDay = (x, y) => x.getFullYear() === y.getFullYear() && x.getMonth() === y.getMonth() && x.getDate() === y.getDate();
+            const tom = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+            if (ev.allday && ev.start <= now) {}
+            else if (ev.start <= now && ev.kind !== "task") parts.push("Event until " + hm(ev.end));
+            else if (Math.round((ev.start - now) / 60000) < 60) parts.push("Next event in " + Math.max(1, Math.round((ev.start - now) / 60000)) + " min");
+            else if (sameDay(ev.start, now)) parts.push("Next event at " + hm(ev.start));
+            else if (sameDay(ev.start, tom)) parts.push("Next event tomorrow at " + hm(ev.start));
+        }
+        const n = stage.controller.unreadNotifCount;
+        if (LockConfig.showNotifCount && n > 0) parts.push(n + (n === 1 ? " notification" : " notifications"));
+        return parts.length ? parts.join(". ") + "." : "";
+    }
+
     opacity: 0
     Component.onCompleted: {
         fadeIn.start();
@@ -149,7 +188,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.22)
+        color: Theme.alpha(Theme.shade, 0.22)
     }
 
     MouseArea {
@@ -161,142 +200,97 @@ Item {
         }
     }
 
-    // ---- Clock & Date ----
-    Item {
+    // ---- Clock, date and glance line ----
+    ColumnLayout {
         id: clockGroup
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.max(Theme.spaceXl, parent.height * 0.17)
-        width: Math.max(clockRow.implicitWidth, dateLabel.implicitWidth) + Theme.spaceXl
-        height: clockCol.implicitHeight
+        y: Math.max(Theme.spaceXl, parent.height * 0.13)
+        spacing: 0
 
-        ColumnLayout {
-            id: clockCol
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: Theme.spaceXxs
-
-            Row {
-                id: clockRow
-                Layout.alignment: Qt.AlignHCenter
-                spacing: 0
-
-                StyledText {
-                    id: hoursText
-                    text: Time.format("HH")
-                    font.pixelSize: 104
-                    font.weight: Font.Bold
-                    color: Theme.text
-                }
-                Item {
-                    width: colonText.implicitWidth
-                    height: hoursText.implicitHeight
-
-                    StyledText {
-                        id: colonText
-                        anchors.centerIn: parent
-                        anchors.verticalCenterOffset: -7
-                        text: ":"
-                        font.pixelSize: 104
-                        font.weight: Font.Light
-                        color: Theme.accent
-                    }
-                }
-                StyledText {
-                    text: Time.format("mm")
-                    font.pixelSize: 104
-                    font.weight: Font.Light
-                    color: Theme.text
-                }
-            }
-
-            StyledText {
-                id: dateLabel
-                Layout.alignment: Qt.AlignHCenter
-                text: Time.format("dddd, MMMM d")
-                font.pixelSize: 19
-                font.weight: Font.Normal
-                color: Theme.text
-            }
-
-            // Privacy-safe glanceability chips: ONLY upcoming event time (never title) & unread count
-            RowLayout {
-                Layout.alignment: Qt.AlignHCenter
-                Layout.topMargin: Theme.spaceXxs
-                spacing: Theme.spaceXxs
-                visible: nextEventChip.visible || notifCountChip.visible
-
-                Rectangle {
-                    id: nextEventChip
-                    readonly property var ev: CalendarEvents.nextUp
-                    readonly property string whenText: {
-                        if (!ev) return "";
-                        const now = Time.date;
-                        const hm = d => Time.locale.toString(d, "HH:mm");
-                        const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-                        if (ev.start <= now && ev.kind !== "task") return "Event until " + hm(ev.end);
-                        const mins = Math.round((ev.start - now) / 60000);
-                        if (mins < 60) return "Next event in " + Math.max(mins, 1) + " min";
-                        if (sameDay(ev.start, now)) return "Next event at " + hm(ev.start);
-                        const tom = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-                        if (sameDay(ev.start, tom)) return "Next event tomorrow " + hm(ev.start);
-                        return "Next event " + Time.locale.toString(ev.start, "ddd, MMM d") + " " + hm(ev.start);
-                    }
-                    visible: LockConfig.showNextEvent && ev !== null && whenText !== ""
-                    implicitWidth: evChipRow.implicitWidth + 18
-                    implicitHeight: 28
-                    radius: 14
-                    color: Qt.rgba(0.11, 0.11, 0.11, 0.56)
-                    border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.12)
-
-                    RowLayout {
-                        id: evChipRow
-                        anchors.centerIn: parent
-                        spacing: 6
-                        Icon { icon: "event_upcoming"; size: 15; color: Theme.accent }
-                        StyledText { text: nextEventChip.whenText; font.pixelSize: Theme.fontSizeSmall; color: Theme.text }
-                    }
-                }
-
-                Rectangle {
-                    id: notifCountChip
-                    visible: LockConfig.showNotifCount && stage.controller.unreadNotifCount > 0
-                    implicitWidth: ncRow.implicitWidth + 18
-                    implicitHeight: 28
-                    radius: 14
-                    color: Qt.rgba(0.11, 0.11, 0.11, 0.56)
-                    border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.12)
-
-                    RowLayout {
-                        id: ncRow
-                        anchors.centerIn: parent
-                        spacing: 6
-                        Icon { icon: "notifications_unread"; size: 15; color: Theme.accent }
-                        StyledText {
-                            text: stage.controller.unreadNotifCount + (stage.controller.unreadNotifCount === 1 ? " notification" : " notifications")
-                            font.pixelSize: Theme.fontSizeSmall
-                            color: Theme.text
-                        }
-                    }
-                }
-            }
+        StyledText {
+            Layout.alignment: Qt.AlignHCenter
+            text: Time.format("HH:mm")
+            font.pixelSize: 132
+            font.weight: Font.ExtraLight
+            font.letterSpacing: -3
+            font.features: { "tnum": 1 }
+            color: stage.backdropText
+        }
+        StyledText {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 4
+            text: Time.format("dddd, MMMM d")
+            font.pixelSize: 20
+            color: stage.backdropText
+        }
+        StyledText {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.topMargin: 6
+            Layout.maximumWidth: Math.min(640, stage.width - 64)
+            visible: text !== ""
+            text: stage.glanceText
+            font.pixelSize: 15
+            color: Qt.rgba(1, 1, 1, 0.78)
+            elide: Text.ElideRight
         }
 
         layer.enabled: true
         layer.effect: MultiEffect {
             shadowEnabled: true
-            shadowColor: Qt.rgba(0, 0, 0, 0.5)
-            shadowBlur: 0.55
+            shadowColor: Qt.rgba(0, 0, 0, 0.35)
+            shadowBlur: 0.6
             shadowVerticalOffset: 2
         }
     }
 
-    // ---- Avatar, Greeting & Password Pill ----
+    // ---- Status, top right: Caps Lock, keyboard layout, battery ----
+    RowLayout {
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.topMargin: 24
+        anchors.rightMargin: 32
+        spacing: 14
+
+        RowLayout {
+            visible: LockConfig.showCapsAndLayout && HyprSettings.capsLockOn
+            spacing: 4
+            Icon { icon: "keyboard_capslock"; size: 17; color: Theme.warning }
+            StyledText { text: "Caps Lock"; font.pixelSize: 13; color: Theme.warning }
+        }
+        RowLayout {
+            visible: LockConfig.showCapsAndLayout && HyprSettings.activeKeymap !== ""
+            spacing: 4
+            Icon { icon: "language"; size: 17; color: stage.backdropTextDim }
+            StyledText { text: HyprSettings.activeKeymap; font.pixelSize: 13; color: stage.backdropTextDim }
+            TapHandler { onTapped: HyprSettings.switchNextKeyboardLayout() }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
+        }
+        RowLayout {
+            visible: Battery.available
+            spacing: 4
+            Icon {
+                icon: Battery.icon
+                filled: true
+                size: 17
+                color: Battery.charging ? Theme.success
+                     : Battery.percent < 0.20 ? Theme.warning
+                     : stage.backdropTextDim
+            }
+            StyledText {
+                text: Math.round(Battery.percent * 100) + "%"
+                font.pixelSize: 13
+                font.features: { "tnum": 1 }
+                color: stage.backdropTextDim
+            }
+        }
+    }
+
+    // ---- Avatar, name, password pill, status line ----
     ColumnLayout {
         id: authCol
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Math.max(clockGroup.y + clockGroup.height + Theme.spaceL, parent.height * 0.50)
-        spacing: Theme.spaceS
+        y: Math.max(clockGroup.y + clockGroup.height + Theme.spaceL, parent.height - 150 - implicitHeight)
+        spacing: 12
 
         Rectangle {
             id: avatarBadge
@@ -312,14 +306,14 @@ Item {
             }
 
             Layout.alignment: Qt.AlignHCenter
-            width: 68
-            height: 68
-            radius: 34
-            color: Theme.accent
+            width: 64
+            height: 64
+            radius: 32
+            color: Theme.mix(Theme.accent, "#FFFFFF", 0.1)
 
             ClippingRectangle {
                 anchors.fill: parent
-                radius: 34
+                radius: 32
                 color: "transparent"
                 visible: avatarImg.status === Image.Ready
                 Image {
@@ -330,7 +324,7 @@ Item {
                     asynchronous: true
                     smooth: true
                     cache: false
-                    sourceSize: Qt.size(136, 136)
+                    sourceSize: Qt.size(128, 128)
                     onStatusChanged: {
                         if (status === Image.Error && !avatarBadge.useFallback && LockConfig.avatarFallbackUrl !== "") {
                             avatarBadge.useFallback = true;
@@ -347,41 +341,41 @@ Item {
                 font.weight: Font.DemiBold
                 color: Theme.fgOnAccent
             }
-
-            layer.enabled: true
-            layer.effect: MultiEffect {
-                shadowEnabled: true
-                shadowColor: Qt.rgba(0, 0, 0, 0.38)
-                shadowBlur: 0.45
-                shadowVerticalOffset: 2
-            }
         }
 
         StyledText {
             Layout.alignment: Qt.AlignHCenter
-            text: stage.controller.greetingText
-            font.pixelSize: 17
+            text: (LockConfig.customGreeting && LockConfig.customGreeting.trim() !== "")
+                ? LockConfig.customGreeting.trim()
+                : (stage.controller.displayName ?? "")
+            font.pixelSize: 16
             font.weight: Font.Medium
-            color: Theme.text
+            color: stage.backdropText
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                shadowEnabled: true
+                shadowColor: Qt.rgba(0, 0, 0, 0.4)
+                shadowBlur: 0.5
+            }
         }
 
         Item {
             Layout.alignment: Qt.AlignHCenter
-            Layout.topMargin: Theme.spaceXxxs
-            width: 316
-            height: 46
+            Layout.topMargin: 4
+            width: 300
+            height: 44
 
             Rectangle {
                 id: inputPill
                 anchors.centerIn: parent
-                width: 316
-                height: 46
-                radius: 23
-                color: Qt.rgba(0.16, 0.16, 0.16, 0.88)
-                border.width: 2
+                width: 300
+                height: 44
+                radius: 22
+                color: Theme.alpha(Theme.bg, 0.62)
+                border.width: 1
                 border.color: stage.controller.errorText !== "" ? Theme.destructive
-                            : (stage.controller.faceScanning || stage.controller.submittingPassword || passwordInput.text.length > 0) ? Theme.accent
-                            : Theme.componentDivider
+                            : (passwordInput.activeFocus && passwordInput.text.length > 0) || stage.controller.submittingPassword ? Theme.accentLine
+                            : Theme.alpha("#FFFFFF", 0.12)
 
                 Behavior on border.color { ColorAnimation { duration: Theme.animNormal } }
 
@@ -395,26 +389,9 @@ Item {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.leftMargin: Theme.spaceS
-                    anchors.rightMargin: Theme.spaceXxs
-                    spacing: Theme.spaceXxs
-
-                    Icon {
-                        id: stateIcon
-                        icon: stage.controller.submittingPassword ? "hourglass_top"
-                            : stage.controller.faceScanning ? "face"
-                            : "lock"
-                        size: 19
-                        color: (stage.controller.faceScanning || stage.controller.submittingPassword) ? Theme.accent : Theme.textDim
-
-                        SequentialAnimation on opacity {
-                            running: stage.controller.faceScanning
-                            loops: Animation.Infinite
-                            NumberAnimation { from: 1.0; to: 0.4; duration: 700; easing.type: Easing.InOutSine }
-                            NumberAnimation { from: 0.4; to: 1.0; duration: 700; easing.type: Easing.InOutSine }
-                            onRunningChanged: if (!running) stateIcon.opacity = 1.0
-                        }
-                    }
+                    anchors.leftMargin: 18
+                    anchors.rightMargin: 4
+                    spacing: 6
 
                     Item {
                         Layout.fillWidth: true
@@ -428,7 +405,8 @@ Item {
                             selectionColor: Theme.accent
                             selectedTextColor: Theme.fgOnAccent
                             font.family: Theme.fontFamily
-                            font.pixelSize: Theme.fontSize
+                            font.pixelSize: 15
+                            font.letterSpacing: stage.showPassword ? 0 : 2
                             echoMode: stage.showPassword ? TextInput.Normal : TextInput.Password
                             passwordCharacter: "•"
                             clip: true
@@ -468,6 +446,7 @@ Item {
                                         stage.controller.clearInputs();
                                     }
                                     stage.controller.clearError();
+                                    stage.armedPower = "";
                                 }
                             }
 
@@ -489,37 +468,38 @@ Item {
 
                         StyledText {
                             anchors.fill: parent
+                            verticalAlignment: Text.AlignVCenter
                             visible: passwordInput.text.length === 0
                             text: stage.controller.sleeping ? "Locked"
                                 : stage.controller.submittingPassword ? "Unlocking…"
-                                : stage.controller.faceScanning ? "Scanning face…"
-                                : "Enter password"
-                            color: stage.controller.faceScanning ? Theme.text : Theme.textDim
-                            font.pixelSize: Theme.fontSize
+                                : "Password"
+                            color: Theme.textFaint
+                            font.pixelSize: 15
                             elide: Text.ElideRight
                         }
                     }
 
                     IconButton {
                         visible: passwordInput.text.length > 0 && !stage.controller.submittingPassword
-                        implicitWidth: 32
-                        implicitHeight: 32
                         icon: stage.showPassword ? "visibility_off" : "visibility"
-                        iconSize: 17
+                        iconSize: 18
                         onClicked: {
                             stage.showPassword = !stage.showPassword;
                             passwordInput.forceActiveFocus();
                         }
                     }
 
+                    // Submit, or retry the face scan while the field is empty.
                     IconButton {
-                        visible: passwordInput.text.length > 0 || (stage.controller.effectiveHowdy && !stage.controller.faceScanning)
+                        visible: passwordInput.text.length > 0 || stage.controller.submittingPassword
+                                 || (stage.controller.effectiveHowdy && !stage.controller.faceScanning)
                         enabled: !stage.controller.submittingPassword
-                        implicitWidth: 34
-                        implicitHeight: 34
-                        highlighted: passwordInput.text.length > 0
-                        icon: passwordInput.text.length > 0 ? "arrow_forward" : "face"
-                        iconSize: 18
+                        implicitWidth: 36
+                        implicitHeight: 36
+                        highlighted: passwordInput.text.length > 0 || stage.controller.submittingPassword
+                        icon: stage.controller.submittingPassword ? "hourglass_top"
+                            : passwordInput.text.length > 0 ? "arrow_forward" : "face"
+                        iconSize: 19
                         onClicked: {
                             if (passwordInput.text.length > 0) {
                                 stage.controller.submitPassword(passwordInput.text);
@@ -533,294 +513,110 @@ Item {
             }
         }
 
-        StyledText {
+        // Status line: errors, face scan, power confirmation.
+        RowLayout {
             Layout.alignment: Qt.AlignHCenter
             Layout.preferredHeight: 20
-            text: stage.controller.errorText !== "" ? stage.controller.errorText
-                : (stage.controller.faceScanning && passwordInput.text.length === 0) ? "Looking for you · or type password"
+            spacing: 6
+            readonly property string msg: stage.armedPower === "reboot" ? "Press restart again to confirm"
+                : stage.armedPower === "poweroff" ? "Press shut down again to confirm"
+                : stage.controller.errorText !== "" ? stage.controller.errorText
+                : (stage.controller.faceScanning && passwordInput.text.length === 0) ? "Looking for your face, or type your password"
                 : ""
-            opacity: text !== "" ? 1.0 : 0.0
-            color: stage.controller.errorText !== "" ? Theme.destructive : Theme.textDim
-            font.pixelSize: Theme.fontSizeSmall
+            readonly property bool bad: stage.armedPower !== "" || stage.controller.errorText !== ""
+            opacity: msg !== "" ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
-        }
 
-        // Caps Lock & Keyboard Layout badges
-        RowLayout {
-            visible: LockConfig.showCapsAndLayout && (HyprSettings.capsLockOn || HyprSettings.activeKeymap !== "")
-            Layout.alignment: Qt.AlignHCenter
-            spacing: Theme.spaceXxs
-
-            Rectangle {
-                visible: HyprSettings.capsLockOn
-                implicitWidth: capsRow.implicitWidth + 16
-                implicitHeight: 26
-                radius: 13
-                color: Theme.alpha(Theme.warning, 0.22)
-                border.width: 1
-                border.color: Theme.warning
-                RowLayout {
-                    id: capsRow
-                    anchors.centerIn: parent
-                    spacing: 4
-                    Icon { icon: "keyboard_capslock"; size: 15; color: Theme.warning }
-                    StyledText { text: "Caps Lock is ON"; font.pixelSize: Theme.fontSizeSmall; font.weight: Font.DemiBold; color: Theme.warning }
+            Icon {
+                id: statusIcon
+                visible: parent.msg !== ""
+                icon: stage.armedPower !== "" ? "warning" : stage.controller.errorText !== "" ? "error" : "face"
+                size: 16
+                color: parent.bad ? Theme.destructive : stage.backdropTextDim
+                SequentialAnimation on opacity {
+                    running: stage.controller.faceScanning && stage.armedPower === ""
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 1.0; to: 0.4; duration: 700; easing.type: Easing.InOutSine }
+                    NumberAnimation { from: 0.4; to: 1.0; duration: 700; easing.type: Easing.InOutSine }
+                    onRunningChanged: if (!running) statusIcon.opacity = 1.0
                 }
             }
-
-            Rectangle {
-                visible: HyprSettings.activeKeymap !== ""
-                implicitWidth: kbRow.implicitWidth + 16
-                implicitHeight: 26
-                radius: 13
-                color: Qt.rgba(0.11, 0.11, 0.11, 0.62)
-                border.width: 1
-                border.color: Qt.rgba(1, 1, 1, 0.12)
-                RowLayout {
-                    id: kbRow
-                    anchors.centerIn: parent
-                    spacing: 4
-                    Icon { icon: "language"; size: 14; color: Theme.textDim }
-                    StyledText { text: HyprSettings.activeKeymap; font.pixelSize: Theme.fontSizeSmall; color: Theme.textDim }
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: HyprSettings.switchNextKeyboardLayout()
-                }
+            StyledText {
+                text: parent.msg
+                font.pixelSize: 13
+                color: parent.bad ? Theme.destructive : stage.backdropTextDim
             }
         }
     }
 
-    // ---- Bottom Bar: MPRIS & Battery ----
+    // ---- Bottom left: now playing (pause only while locked) ----
     RowLayout {
-        anchors {
-            left: parent.left
-            right: parent.right
-            bottom: parent.bottom
-            leftMargin: Theme.spaceM
-            rightMargin: Theme.spaceM
-            bottomMargin: Theme.spaceM
-        }
-        spacing: Theme.spaceM
+        id: mediaRow
+        readonly property var player: Media.active
+        readonly property string trackTitle: player?.trackTitle ?? ""
+        readonly property bool canStopMedia: Media.playing && Boolean(player?.canPause || player?.canControl)
+        visible: player !== null && trackTitle !== ""
+        anchors.left: parent.left
+        anchors.bottom: parent.bottom
+        anchors.leftMargin: 32
+        anchors.bottomMargin: 26
+        spacing: 12
 
-        // Active MPRIS track (pause/stop only while locked)
-        Rectangle {
-            id: mediaPill
-            readonly property var player: Media.active
-            readonly property string trackTitle: player?.trackTitle ?? ""
-            readonly property string trackArtist: player?.trackArtist ?? ""
-            readonly property string labelText: trackArtist !== "" ? `${trackArtist} – ${trackTitle}` : trackTitle
-            readonly property bool canStopMedia: Media.playing && Boolean(player?.canPause || player?.canControl)
-
-            visible: player !== null && trackTitle !== ""
-            implicitWidth: Math.min(440, mediaRow.implicitWidth + Theme.spaceXs + (canStopMedia ? Theme.spaceXxs : Theme.spaceXs))
-            implicitHeight: 32
-            radius: 16
-            color: Qt.rgba(0.11, 0.11, 0.11, 0.62)
-            border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.10)
-
-            RowLayout {
-                id: mediaRow
-                anchors.fill: parent
-                anchors.leftMargin: Theme.spaceXs
-                anchors.rightMargin: mediaPill.canStopMedia ? Theme.spaceXxs : Theme.spaceXs
-                spacing: Theme.spaceXxs
-
-                Icon {
-                    icon: Media.playing ? "music_note" : "pause"
-                    size: 16
-                    color: Media.playing ? Theme.accent : Theme.textDim
-                }
-
-                StyledText {
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: 340
-                    text: mediaPill.labelText
-                    font.pixelSize: Theme.fontSizeSmall
-                    color: Media.playing ? Theme.text : Theme.textDim
-                    elide: Text.ElideRight
-                }
-
-                IconButton {
-                    visible: mediaPill.canStopMedia
-                    implicitWidth: 24
-                    implicitHeight: 24
-                    icon: "pause"
-                    iconSize: 16
-                    onClicked: Media.pause()
-                }
+        ColumnLayout {
+            spacing: 0
+            StyledText {
+                Layout.maximumWidth: 320
+                text: mediaRow.trackTitle
+                font.pixelSize: 14
+                font.weight: Font.Medium
+                color: stage.backdropText
+                elide: Text.ElideRight
+            }
+            StyledText {
+                Layout.maximumWidth: 320
+                visible: text !== ""
+                text: mediaRow.player?.trackArtist ?? ""
+                font.pixelSize: 12
+                color: stage.backdropTextDim
+                elide: Text.ElideRight
             }
         }
+        LockIconButton {
+            visible: mediaRow.canStopMedia
+            icon: "pause"
+            filled: true
+            onClicked: Media.pause()
+        }
+    }
 
-        Item { Layout.fillWidth: true }
+    // ---- Bottom right: suspend, restart, shut down (restart/shut down press twice) ----
+    RowLayout {
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.rightMargin: 24
+        anchors.bottomMargin: 26
+        spacing: 4
 
-        RowLayout {
-            spacing: Theme.spaceXxs
-
-            Rectangle {
-                visible: LockConfig.showWeather && Weather.ready
-                implicitWidth: lockWxRow.implicitWidth + 2 * Theme.spaceXs
-                implicitHeight: 32
-                radius: 16
-                color: Qt.rgba(0.11, 0.11, 0.11, 0.62)
-                border.width: 1
-                border.color: Qt.rgba(1, 1, 1, 0.10)
-                RowLayout {
-                    id: lockWxRow
-                    anchors.centerIn: parent
-                    spacing: 6
-                    Icon { icon: Weather.icon || "partly_cloudy_day"; size: 16; color: Theme.accent }
-                    StyledText { text: Weather.formatTemp(Weather.tempC, true) + (Weather.description ? (" · " + Weather.description) : ""); font.pixelSize: Theme.fontSizeSmall; color: Theme.text }
-                }
+        LockIconButton {
+            icon: "bedtime"
+            onClicked: { stage.armedPower = ""; stage.controller.suspendSystem(); }
+        }
+        LockIconButton {
+            visible: LockConfig.showPowerActions
+            icon: "restart_alt"
+            armed: stage.armedPower === "reboot"
+            onClicked: {
+                if (armed) Quickshell.execDetached(["systemctl", "reboot"]);
+                else { stage.armedPower = "reboot"; disarmTimer.restart(); }
             }
-
-            Rectangle {
-                visible: Battery.available
-                implicitWidth: batRow.implicitWidth + 2 * Theme.spaceXs
-                implicitHeight: 32
-                radius: 16
-                color: Qt.rgba(0.11, 0.11, 0.11, 0.62)
-                border.width: 1
-                border.color: Qt.rgba(1, 1, 1, 0.10)
-
-                RowLayout {
-                    id: batRow
-                    anchors.centerIn: parent
-                    spacing: 6
-
-                    Icon {
-                        icon: Battery.icon
-                        size: 16
-                        color: Battery.charging ? Theme.success
-                             : Battery.percent < 0.20 ? Theme.warning
-                             : Theme.textDim
-                    }
-
-                    StyledText {
-                        text: Math.round(Battery.percent * 100) + "%"
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.textDim
-                    }
-                }
-            }
-
-            Rectangle {
-                id: suspendPill
-                implicitWidth: suspendRow.implicitWidth + 2 * Theme.spaceXs
-                implicitHeight: 32
-                radius: 16
-                color: suspendMouse.pressed ? Qt.rgba(1, 1, 1, 0.22)
-                     : suspendMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.14)
-                     : Qt.rgba(0.11, 0.11, 0.11, 0.62)
-                border.width: 1
-                border.color: suspendMouse.containsMouse ? Theme.accent : Qt.rgba(1, 1, 1, 0.10)
-
-                Behavior on color { ColorAnimation { duration: Theme.animFast } }
-                Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
-
-                RowLayout {
-                    id: suspendRow
-                    anchors.centerIn: parent
-                    spacing: 6
-
-                    Icon {
-                        icon: "bedtime"
-                        size: 16
-                        color: suspendMouse.containsMouse ? Theme.accent : Theme.text
-                    }
-
-                    StyledText {
-                        text: "Suspend"
-                        font.pixelSize: Theme.fontSizeSmall
-                        color: Theme.text
-                    }
-                }
-
-                MouseArea {
-                    id: suspendMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: stage.controller.suspendSystem()
-                }
-            }
-
-            Rectangle {
-                id: rebootPill
-                visible: LockConfig.showPowerActions
-                property bool armed: false
-                implicitWidth: rebootRow.implicitWidth + 2 * Theme.spaceXs
-                implicitHeight: 32
-                radius: 16
-                color: armed ? Theme.alpha(Theme.warning, 0.30)
-                     : rebootMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.14)
-                     : Qt.rgba(0.11, 0.11, 0.11, 0.62)
-                border.width: 1
-                border.color: armed ? Theme.warning : Qt.rgba(1, 1, 1, 0.10)
-                RowLayout {
-                    id: rebootRow
-                    anchors.centerIn: parent
-                    spacing: 6
-                    Icon { icon: "restart_alt"; size: 16; color: rebootPill.armed ? Theme.warning : Theme.text }
-                    StyledText { text: rebootPill.armed ? "Confirm Reboot" : "Reboot"; font.pixelSize: Theme.fontSizeSmall; color: Theme.text }
-                }
-                Timer {
-                    id: rebootDisarmTimer
-                    interval: 5000
-                    repeat: false
-                    running: rebootPill.armed
-                    onTriggered: rebootPill.armed = false
-                }
-                MouseArea {
-                    id: rebootMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (rebootPill.armed) Quickshell.execDetached(["systemctl", "reboot"]);
-                        else { poweroffPill.armed = false; rebootPill.armed = true; }
-                    }
-                }
-            }
-
-            Rectangle {
-                id: poweroffPill
-                visible: LockConfig.showPowerActions
-                property bool armed: false
-                implicitWidth: poRow.implicitWidth + 2 * Theme.spaceXs
-                implicitHeight: 32
-                radius: 16
-                color: armed ? Theme.alpha(Theme.destructive, 0.30)
-                     : poMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.14)
-                     : Qt.rgba(0.11, 0.11, 0.11, 0.62)
-                border.width: 1
-                border.color: armed ? Theme.destructive : Qt.rgba(1, 1, 1, 0.10)
-                RowLayout {
-                    id: poRow
-                    anchors.centerIn: parent
-                    spacing: 6
-                    Icon { icon: "power_settings_new"; size: 16; color: poweroffPill.armed ? Theme.destructive : Theme.text }
-                    StyledText { text: poweroffPill.armed ? "Confirm Shut Down" : "Shut Down"; font.pixelSize: Theme.fontSizeSmall; color: Theme.text }
-                }
-                Timer {
-                    id: poweroffDisarmTimer
-                    interval: 5000
-                    repeat: false
-                    running: poweroffPill.armed
-                    onTriggered: poweroffPill.armed = false
-                }
-                MouseArea {
-                    id: poMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        if (poweroffPill.armed) Quickshell.execDetached(["systemctl", "poweroff"]);
-                        else { rebootPill.armed = false; poweroffPill.armed = true; }
-                    }
-                }
+        }
+        LockIconButton {
+            visible: LockConfig.showPowerActions
+            icon: "power_settings_new"
+            armed: stage.armedPower === "poweroff"
+            onClicked: {
+                if (armed) Quickshell.execDetached(["systemctl", "poweroff"]);
+                else { stage.armedPower = "poweroff"; disarmTimer.restart(); }
             }
         }
     }

@@ -15,6 +15,18 @@ ColumnLayout {
     property string tab: "defaults"      // "defaults" | "autostart" | "services"
     property string svcFilter: ""
 
+    function handleBack(): bool {
+        if (appChooser.open) {
+            appChooser.close();
+            return true;
+        }
+        if (root.tab === "services" && SystemManager.serviceJournalUnit !== "") {
+            SystemManager.serviceJournalUnit = "";
+            return true;
+        }
+        return false;
+    }
+
     readonly property var filteredServices: {
         const q = root.svcFilter.trim().toLowerCase();
         return SystemManager.userServices.filter(u => {

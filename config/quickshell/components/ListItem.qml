@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import qs
 
 // A row in a popup list: icon, title, optional subtitle, optional trailing items.
-// highlighted = selected/active (amber text, like COSMIC's selected_text).
+// highlighted = selected/active (accent-tinted text and icon).
 Rectangle {
     id: root
 
@@ -12,8 +12,8 @@ Rectangle {
     property string text: ""
     property string subtext: ""
     property bool highlighted: false
-    property color iconColor: highlighted ? Theme.accent : Theme.text
-    property color subtextColor: Theme.textDim
+    property color iconColor: highlighted ? Theme.accentInk : Theme.textDim
+    property color subtextColor: Theme.textFaint
     property bool enabled: true
     property bool selected: false   // keyboard selection (arrow / vim keys), drawn like hover
     default property alias trailing: trail.data
@@ -22,8 +22,8 @@ Rectangle {
     signal hovered()
 
     Layout.fillWidth: true
-    implicitWidth: row.implicitWidth + 2 * Theme.spaceXs
-    implicitHeight: subtext !== "" ? 48 : 38
+    implicitWidth: row.implicitWidth + 16
+    implicitHeight: subtext !== "" ? 48 : 40
     radius: Theme.radiusS
     color: mouse.pressed ? Theme.componentPressed
          : (mouse.containsMouse || selected) && enabled ? Theme.componentHover
@@ -45,14 +45,15 @@ Rectangle {
     RowLayout {
         id: row
         anchors.fill: parent
-        anchors.leftMargin: Theme.spaceXs
-        anchors.rightMargin: Theme.spaceXs
-        spacing: Theme.spaceXs
+        anchors.leftMargin: 8
+        anchors.rightMargin: 8
+        spacing: 10
 
         Icon {
             visible: root.icon !== ""
             icon: root.icon
             filled: root.iconFilled
+            size: 19
             color: root.iconColor
         }
 
@@ -63,7 +64,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: root.text
                 elide: Text.ElideRight
-                color: root.highlighted ? Theme.accent : Theme.text
+                color: root.highlighted ? Theme.accentInk : Theme.text
             }
             StyledText {
                 Layout.fillWidth: true

@@ -17,7 +17,7 @@ Scope {
     required property Item anchorItem
     required property string name
     property Component contentComponent: null
-    property int padding: Theme.spaceS
+    property int padding: 10
     property int contentWidth: Theme.popupWidth - 2 * padding
     // Take keyboard focus as soon as the dropdown opens so Escape and keyboard navigation
     // work immediately without clicking inside first. Clicking outside still closes via the focus grab.
@@ -173,7 +173,7 @@ Scope {
             enabled: !bg.windowMode && root.allowHeightAnim
             NumberAnimation { duration: Theme.animNormal; easing.type: Easing.OutCubic }
         }
-        radius: windowMode ? 0 : Theme.radiusM
+        radius: windowMode ? 0 : Theme.radiusPopup
         color: root.name === "notifications" ? Theme.notificationsBg : Theme.widgetsBg
         border.color: Theme.popupBorder
         border.width: windowMode ? 0 : Theme.popupBorderWidth
@@ -211,7 +211,7 @@ Scope {
             x: root.padding
             y: root.padding
             width: root.contentWidth
-            spacing: Theme.spaceXs
+            spacing: 6
 
             Loader {
                 id: contentLoader

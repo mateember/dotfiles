@@ -71,10 +71,57 @@ Singleton {
         Quickshell.execDetached(["brightnessctl", "-q", "set", pct + "%"]);
     }
 
+    property var _ddcPending: ({})
+    property var _ddcInFlight: ({})
+    property var _ddcProcs: ({})
+
+    Component {
+        id: ddcSetComp
+        Process {
+            property int bus: -1
+            onExited: Qt.callLater(() => root._onDdcFinished(bus))
+        }
+    }
+
+    function _startNextDdc(bus: int) {
+        const key = String(bus);
+        if (root._ddcPending[key] === undefined) {
+            delete root._ddcInFlight[key];
+            return;
+        }
+        const v = root._ddcPending[key];
+        delete root._ddcPending[key];
+        root._ddcInFlight[key] = true;
+        let proc = root._ddcProcs[key];
+        if (!proc) {
+            proc = ddcSetComp.createObject(root, { bus: bus });
+            if (!proc) {
+                delete root._ddcInFlight[key];
+                return;
+            }
+            root._ddcProcs[key] = proc;
+        }
+        proc.command = ["timeout", "5", "ddcutil", "--bus", String(bus), "--noverify", "setvcp", "10", String(v)];
+        proc.running = true;
+    }
+
+    function _onDdcFinished(bus: int) {
+        const key = String(bus);
+        if (root._ddcPending[key] !== undefined) {
+            root._startNextDdc(bus);
+        } else {
+            delete root._ddcInFlight[key];
+        }
+    }
+
     function setExternal(bus: int, fraction: real) {
         const v = Math.round(Math.max(0, Math.min(1, fraction)) * 100);
-        Quickshell.execDetached(["ddcutil", "--bus", String(bus), "--noverify", "setvcp", "10", String(v)]);
         root.externals = root.externals.map(e => e.bus === bus ? Object.assign({}, e, { value: v / 100 }) : e);
+        const key = String(bus);
+        root._ddcPending[key] = v;
+        if (!root._ddcInFlight[key]) {
+            root._startNextDdc(bus);
+        }
     }
 
     function syncRefreshRateFromHypr() {

@@ -8,7 +8,7 @@ import qs
 import qs.components
 import qs.services
 
-// Notification pop-ups, top right under the bar on the focused monitor.
+// Notification pop-ups, top center under the bar on the focused monitor.
 // Features: smooth fade-in/out, countdown progress bar (pauses on hover/drag/reply),
 // horizontal drag/swipe-to-dismiss (touch + mouse), and inline reply keyboard focus.
 PanelWindow {
@@ -21,12 +21,10 @@ PanelWindow {
     property int activeReplyCount: 0
 
     anchors.top: true
-    anchors.right: true
     margins.top: Theme.panelMargin + Theme.barHeight + Theme.popupGap
-    margins.right: Theme.panelMargin
     exclusionMode: ExclusionMode.Ignore
     exclusiveZone: 0
-    implicitWidth: 380
+    implicitWidth: 420
     // Keep the layer surface at fixed max height so dismissing one toast while others
     // stay does not shrink zwlr_layer_surface_v1 (ghost/blur flash on Hyprland).
     implicitHeight: Math.max(120, (screen?.height ?? 900) - margins.top - Theme.spaceL)
@@ -44,7 +42,7 @@ PanelWindow {
         x: 0
         y: 0
         width: root.width
-        spacing: Theme.spaceXs
+        spacing: 8
 
         Repeater {
             model: Notifs.toasts
@@ -55,7 +53,8 @@ PanelWindow {
                 Layout.fillWidth: true
                 implicitHeight: card.implicitHeight
 
-                property real totalMs: Math.max(1000, Notifs.timeoutFor(wrapper.modelData) * 1000)
+                readonly property real timeoutSec: Notifs.timeoutFor(wrapper.modelData)
+                property real totalMs: timeoutSec > 0 ? Math.max(1000, timeoutSec * 1000) : 0
                 property real elapsedMs: 0
                 property bool fadingOut: false
                 property bool swipedOut: false
@@ -73,7 +72,7 @@ PanelWindow {
                     notification: wrapper.modelData
                     toast: true
                     showProgress: wrapper.totalMs > 0
-                    progress: Math.max(0, 1.0 - (wrapper.elapsedMs / wrapper.totalMs))
+                    progress: wrapper.totalMs > 0 ? Math.max(0, 1.0 - (wrapper.elapsedMs / wrapper.totalMs)) : 1.0
 
                     // Fade smoothly as user drags horizontally
                     opacity: 0
@@ -182,7 +181,7 @@ PanelWindow {
                 Timer {
                     interval: 50
                     repeat: true
-                    running: !wrapper.paused
+                    running: wrapper.totalMs > 0 && !wrapper.paused
                     onTriggered: {
                         wrapper.elapsedMs += 50;
                         if (wrapper.elapsedMs >= wrapper.totalMs) {
