@@ -93,38 +93,38 @@ hl.gesture({
 -- at the strip's edge, to the next monitor, which is niri's focus-column-or-monitor.
 
 -- Move the focused column left/right, the window up/down inside its column
-hl.bind(M .. " + CTRL + left",  layout("swapcol l"))
-hl.bind(M .. " + CTRL + right", layout("swapcol r"))
-hl.bind(M .. " + CTRL + up",    hl.dsp.window.move({ direction = "u" }))
-hl.bind(M .. " + CTRL + down",  hl.dsp.window.move({ direction = "d" }))
+hl.bind(M .. " + CTRL + left",  layout("swapcol l"), { description = "Move column left" })
+hl.bind(M .. " + CTRL + right", layout("swapcol r"), { description = "Move column right" })
+hl.bind(M .. " + CTRL + up",    hl.dsp.window.move({ direction = "u" }), { description = "Move window up" })
+hl.bind(M .. " + CTRL + down",  hl.dsp.window.move({ direction = "d" }), { description = "Move window down" })
 
 -- Focus / move to other monitors
-hl.bind(M .. " + SHIFT + left",  hl.dsp.focus({ monitor = "l" }))
-hl.bind(M .. " + SHIFT + right", hl.dsp.focus({ monitor = "r" }))
-hl.bind(M .. " + SHIFT + up",    hl.dsp.focus({ monitor = "u" }))
-hl.bind(M .. " + SHIFT + down",  hl.dsp.focus({ monitor = "d" }))
-hl.bind(M .. " + SHIFT + CTRL + left",  hl.dsp.window.move({ monitor = "l", follow = true }))
-hl.bind(M .. " + SHIFT + CTRL + right", hl.dsp.window.move({ monitor = "r", follow = true }))
-hl.bind(M .. " + SHIFT + CTRL + up",    hl.dsp.window.move({ monitor = "u", follow = true }))
-hl.bind(M .. " + SHIFT + CTRL + down",  hl.dsp.window.move({ monitor = "d", follow = true }))
+hl.bind(M .. " + SHIFT + left",  hl.dsp.focus({ monitor = "l" }), { description = "Focus monitor left" })
+hl.bind(M .. " + SHIFT + right", hl.dsp.focus({ monitor = "r" }), { description = "Focus monitor right" })
+hl.bind(M .. " + SHIFT + up",    hl.dsp.focus({ monitor = "u" }), { description = "Focus monitor up" })
+hl.bind(M .. " + SHIFT + down",  hl.dsp.focus({ monitor = "d" }), { description = "Focus monitor down" })
+hl.bind(M .. " + SHIFT + CTRL + left",  hl.dsp.window.move({ monitor = "l", follow = true }), { description = "Move window to monitor left" })
+hl.bind(M .. " + SHIFT + CTRL + right", hl.dsp.window.move({ monitor = "r", follow = true }), { description = "Move window to monitor right" })
+hl.bind(M .. " + SHIFT + CTRL + up",    hl.dsp.window.move({ monitor = "u", follow = true }), { description = "Move window to monitor up" })
+hl.bind(M .. " + SHIFT + CTRL + down",  hl.dsp.window.move({ monitor = "d", follow = true }), { description = "Move window to monitor down" })
 
 -- Vertical workspaces on this monitor ("r" includes empty ones, so going down past the
 -- last workspace opens a new empty one, like niri)
-hl.bind(M .. " + Page_Down", hl.dsp.focus({ workspace = "r+1" }))
-hl.bind(M .. " + Page_Up",   hl.dsp.focus({ workspace = "r-1" }))
-hl.bind(M .. " + U",         hl.dsp.focus({ workspace = "r+1" }))
-hl.bind(M .. " + I",         hl.dsp.focus({ workspace = "r-1" }))
-hl.bind(M .. " + CTRL + Page_Down", hl.dsp.window.move({ workspace = "r+1", follow = true }))
-hl.bind(M .. " + CTRL + Page_Up",   hl.dsp.window.move({ workspace = "r-1", follow = true }))
-hl.bind(M .. " + CTRL + U",         hl.dsp.window.move({ workspace = "r+1", follow = true }))
-hl.bind(M .. " + CTRL + I",         hl.dsp.window.move({ workspace = "r-1", follow = true }))
+hl.bind(M .. " + Page_Down", hl.dsp.focus({ workspace = "r+1" }), { description = "Next workspace" })
+hl.bind(M .. " + Page_Up",   hl.dsp.focus({ workspace = "r-1" }), { description = "Previous workspace" })
+hl.bind(M .. " + U",         hl.dsp.focus({ workspace = "r+1" }), { description = "Next workspace" })
+hl.bind(M .. " + I",         hl.dsp.focus({ workspace = "r-1" }), { description = "Previous workspace" })
+hl.bind(M .. " + CTRL + Page_Down", hl.dsp.window.move({ workspace = "r+1", follow = true }), { description = "Move window to next workspace" })
+hl.bind(M .. " + CTRL + Page_Up",   hl.dsp.window.move({ workspace = "r-1", follow = true }), { description = "Move window to previous workspace" })
+hl.bind(M .. " + CTRL + U",         hl.dsp.window.move({ workspace = "r+1", follow = true }), { description = "Move window to next workspace" })
+hl.bind(M .. " + CTRL + I",         hl.dsp.window.move({ workspace = "r-1", follow = true }), { description = "Move window to previous workspace" })
 
 -- Column width: cycle presets, ±10 %, maximize, center
-hl.bind(M .. " + R",          layout("colresize +conf"))
-hl.bind(M .. " + CTRL + R",   layout("colresize -conf"))
-hl.bind(M .. " + udiaeresis", layout("colresize -0.1"))   -- niri Mod+Minus
-hl.bind(M .. " + oacute",     layout("colresize +0.1"))   -- niri Mod+Equal
-hl.bind(M .. " + CTRL + C",   layout("center"))
+hl.bind(M .. " + R",          layout("colresize +conf"), { description = "Cycle column width wider" })
+hl.bind(M .. " + CTRL + R",   layout("colresize -conf"), { description = "Cycle column width narrower" })
+hl.bind(M .. " + udiaeresis", layout("colresize -0.1"), { description = "Shrink column width (-10%)" })   -- niri Mod+Minus
+hl.bind(M .. " + oacute",     layout("colresize +0.1"), { description = "Grow column width (+10%)" })     -- niri Mod+Equal
+hl.bind(M .. " + CTRL + C",   layout("center"), { description = "Center active column" })
 
 -- SUPER F toggles between full width (1.0) and the window's previous width (or 0.5 default)
 -- in scrolling layout (or falls back to traditional maximize in other layouts / floating).
@@ -167,20 +167,20 @@ end
 _G.toggle_width = toggle_width
 
 hl.unbind(M .. " + F")
-hl.bind(M .. " + F", toggle_width)
+hl.bind(M .. " + F", toggle_width, { description = "Toggle full column width" })
 
 -- Real fullscreen (SUPER + SHIFT + F), like niri's Mod+Shift+F.
-hl.bind(M .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
+hl.bind(M .. " + SHIFT + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }), { description = "Toggle fullscreen" })
 
 -- Pull the next window into this column / push a window out into its own column
-hl.bind(M .. " + odoubleacute", layout("consume_or_expel prev"))  -- niri Mod+[
-hl.bind(M .. " + uacute",       layout("consume_or_expel next"))  -- niri Mod+]
+hl.bind(M .. " + odoubleacute", layout("consume_or_expel prev"), { description = "Consume or expel window (prev)" })  -- niri Mod+[
+hl.bind(M .. " + uacute",       layout("consume_or_expel next"), { description = "Consume or expel window (next)" })  -- niri Mod+]
 
 -- SUPER + wheel scrolls through columns, SUPER + SHIFT + wheel switches workspaces (like niri).
 -- Overrides the SUPER + wheel workspace binds from keybinds.lua.
 hl.unbind(M .. " + mouse_down")
 hl.unbind(M .. " + mouse_up")
-hl.bind(M .. " + mouse_down", layout("focus r"))
-hl.bind(M .. " + mouse_up",   layout("focus l"))
-hl.bind(M .. " + SHIFT + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
-hl.bind(M .. " + SHIFT + mouse_up",   hl.dsp.focus({ workspace = "e-1" }))
+hl.bind(M .. " + mouse_down", layout("focus r"), { description = "Focus column right" })
+hl.bind(M .. " + mouse_up",   layout("focus l"), { description = "Focus column left" })
+hl.bind(M .. " + SHIFT + mouse_down", hl.dsp.focus({ workspace = "e+1" }), { description = "Next existing workspace" })
+hl.bind(M .. " + SHIFT + mouse_up",   hl.dsp.focus({ workspace = "e-1" }), { description = "Previous existing workspace" })
