@@ -29,7 +29,10 @@ BarButton {
 
         contentComponent: Component {
             ColumnLayout {
+                id: nlCol
                 spacing: Theme.spaceXs
+                readonly property bool editingSchedule: NightLight.mode === "auto"
+                readonly property int sliderTemp: editingSchedule ? NightLight.scheduleTemperature : NightLight.temperature
 
                 PopupHeader {
                     title: "Night light"
@@ -51,7 +54,8 @@ BarButton {
                           : NightLight.mode === "on" ? "On until you turn it off" : "Off until you turn it on"
                 }
 
-                // Warmth: 6000 K (neutral) … 2500 K (very warm). Moving it switches night light on.
+                // Warmth: 6000 K (neutral) … 2500 K (very warm).
+                // Edits scheduled warmth in Automatic mode, or manual warmth otherwise.
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Theme.spaceXs
@@ -61,14 +65,20 @@ BarButton {
                         from: 0
                         to: 1
                         // left = cool, right = warm
-                        value: (NightLight.maxTemperature - NightLight.temperature) / (NightLight.maxTemperature - NightLight.minTemperature)
-                        onMoved: v => NightLight.setTemperature(NightLight.maxTemperature - v * (NightLight.maxTemperature - NightLight.minTemperature))
+                        value: (NightLight.maxTemperature - nlCol.sliderTemp) / (NightLight.maxTemperature - NightLight.minTemperature)
+                        onMoved: v => {
+                            const k = NightLight.maxTemperature - v * (NightLight.maxTemperature - NightLight.minTemperature);
+                            if (nlCol.editingSchedule) NightLight.setScheduleTemperature(k);
+                            else NightLight.setTemperature(k);
+                        }
                     }
                     Icon { icon: "nightlight"; size: 16; filled: true; color: Theme.accent }
                 }
                 StyledText {
                     Layout.alignment: Qt.AlignHCenter
-                    text: NightLight.temperature + " K"
+                    text: nlCol.editingSchedule
+                          ? `${NightLight.scheduleTemperature} K · Scheduled warmth`
+                          : `${NightLight.temperature} K`
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.textDim
                     font.features: { "tnum": 1 }

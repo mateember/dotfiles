@@ -558,15 +558,30 @@ ColumnLayout {
         }
 
         SettingsSliderRow {
+            readonly property bool isAuto: NightLight.mode === "auto"
             icon: "thermostat"
-            title: "Color Temperature"
-            subtitle: "Lower values are warmer"
-            valueText: NightLight.temperature + " K"
+            title: isAuto ? "Scheduled Color Temperature" : "Color Temperature"
+            subtitle: isAuto
+                ? ("Applied during " + NightLight.scheduleText + " · lower values are warmer")
+                : "Lower values are warmer"
+            valueText: (isAuto ? NightLight.scheduleTemperature : NightLight.temperature) + " K"
             from: NightLight.minTemperature
             to: NightLight.maxTemperature
             step: 100
-            value: NightLight.temperature
-            onMoved: v => NightLight.setTemperature(Math.round(v))
+            value: isAuto ? NightLight.scheduleTemperature : NightLight.temperature
+            onMoved: v => isAuto ? NightLight.setScheduleTemperature(Math.round(v)) : NightLight.setTemperature(Math.round(v))
+        }
+
+        SettingsSliderRow {
+            icon: "contrast"
+            title: "Scheduled Gamma"
+            subtitle: "Dimming applied during " + NightLight.scheduleText
+            valueText: NightLight.scheduleGamma + "%"
+            from: 50
+            to: 100
+            step: 5
+            value: NightLight.scheduleGamma
+            onMoved: v => NightLight.setScheduleGamma(Math.round(v))
         }
 
         RowLayout {
