@@ -3,12 +3,13 @@ import QtQuick.Layouts
 import qs
 import qs.components
 
-// Touch- and keyboard-friendly settings row (min height 52px).
+// Touch- and keyboard-friendly settings row (min height 50px), with a hairline above it
+// when another visible row precedes it in the same card.
 Rectangle {
     id: root
 
     property string icon: ""
-    property color iconColor: highlighted ? Theme.accent : Theme.text
+    property color iconColor: highlighted ? Theme.accentInk : Theme.textDim
     property bool iconFilled: false
     property string title: ""
     property string subtitle: ""
@@ -21,17 +22,39 @@ Rectangle {
     signal clicked(int button)
 
     Layout.fillWidth: true
-    implicitHeight: Math.max(52, mainRow.implicitHeight + 16)
-    radius: Theme.radiusS
+    implicitHeight: Math.max(50, mainRow.implicitHeight + 20)
+    radius: 12
     opacity: rowEnabled ? 1.0 : 0.45
     color: {
         if (clickable && rowEnabled && mouse.pressed) return Theme.componentPressed;
-        if (highlighted) return Theme.alpha(Theme.accent, 0.14);
-        if (clickable && rowEnabled && (mouse.containsMouse || activeFocus)) return Theme.componentHover;
+        if (highlighted) return Theme.accentSoft;
+        if (clickable && rowEnabled && (mouse.containsMouse || activeFocus)) return Theme.alpha(Theme.text, 0.05);
         return "transparent";
     }
-    border.width: activeFocus ? 1.5 : (highlighted ? 1 : 0)
-    border.color: activeFocus ? Theme.accent : Theme.alpha(Theme.accent, 0.4)
+    border.width: activeFocus ? 1.5 : 0
+    border.color: Theme.accentLine
+
+    function hasVisibleRowBefore(): bool {
+        const p = root.parent;
+        if (!p) return false;
+        const kids = p.children;
+        for (let i = 0; i < kids.length; i++) {
+            const c = kids[i];
+            if (c === root) return false;
+            if (c.visible && c.height > 0) return true;
+        }
+        return false;
+    }
+    Rectangle {
+        visible: !root.highlighted && root.hasVisibleRowBefore()
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.leftMargin: 12
+        anchors.rightMargin: 12
+        height: 1
+        color: Theme.alpha(Theme.text, 0.06)
+    }
 
     Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
@@ -54,25 +77,25 @@ Rectangle {
         id: mainRow
         anchors {
             fill: parent
-            leftMargin: Theme.spaceXs
-            rightMargin: Theme.spaceXs
-            topMargin: 8
-            bottomMargin: 8
+            leftMargin: 12
+            rightMargin: 12
+            topMargin: 10
+            bottomMargin: 10
         }
-        spacing: Theme.spaceXs
+        spacing: 12
 
         Rectangle {
             visible: root.icon !== ""
-            implicitWidth: 36
-            implicitHeight: 36
-            radius: Theme.radiusS
-            color: root.highlighted ? Theme.alpha(Theme.accent, 0.22) : Theme.surface1
+            implicitWidth: 32
+            implicitHeight: 32
+            radius: 9
+            color: root.highlighted ? Theme.accentSoftHover : Theme.component
 
             Icon {
                 anchors.centerIn: parent
                 icon: root.icon
                 filled: root.iconFilled
-                size: 20
+                size: 18
                 color: root.iconColor
             }
         }
@@ -84,8 +107,9 @@ Rectangle {
             StyledText {
                 Layout.fillWidth: true
                 text: root.title
+                font.pixelSize: 14
                 font.weight: Font.Medium
-                color: root.highlighted ? Theme.textStrong : Theme.text
+                color: Theme.text
                 wrapMode: Text.WordWrap
             }
 
@@ -93,7 +117,7 @@ Rectangle {
                 visible: root.subtitle !== ""
                 Layout.fillWidth: true
                 text: root.subtitle
-                font.pixelSize: Theme.fontSizeSmall
+                font.pixelSize: 12
                 color: root.subtitleColor
                 wrapMode: Text.WordWrap
             }

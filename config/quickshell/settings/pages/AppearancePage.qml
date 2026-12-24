@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Widgets
 import qs
 import qs.components
 import qs.services
@@ -12,7 +13,7 @@ ColumnLayout {
 
     spacing: Theme.spaceM
 
-    property string tab: "profiles" // "profiles" | "colors" | "surfaces" | "shape" | "type" | "sync"
+    property string tab: "style" // "style" | "profiles" | "colors" | "surfaces" | "shape" | "type" | "sync"
     property bool quickSaveOpen: false
     property bool showPreview: true
 
@@ -45,12 +46,14 @@ ColumnLayout {
         else if (s === "type" || s === "motion") root.tab = "type";
         else if (s === "sync") root.tab = "sync";
         else if (s === "profiles") root.tab = "profiles";
+        else root.tab = "style";
     }
 
     SettingsPageHeader {
         icon: "palette"
-        title: "Appearance & Theme"
-        subtitle: ThemeConfig.activeProfile.name + (ThemeConfig.isDirty ? " · Modified" : "")
+        title: "Appearance"
+        subtitle: "Theme, accent color, transparency and corner style. Current profile: "
+            + ThemeConfig.activeProfile.name + (ThemeConfig.isDirty ? " (modified)" : "")
 
         SettingsActionButton {
             visible: !ThemeConfig.activeIsBuiltin && ThemeConfig.isDirty
@@ -74,6 +77,7 @@ ColumnLayout {
             onClicked: ThemeConfig.isDirty ? ThemeConfig.revertToActiveProfile() : ThemeConfig.resetToDefault()
         }
         IconButton {
+            visible: root.tab !== "style"
             icon: root.showPreview ? "visibility" : "visibility_off"
             highlighted: root.showPreview
             implicitWidth: 36
@@ -113,9 +117,9 @@ ColumnLayout {
         }
     }
 
-    // Collapsible Live Theme Preview Strip
+    // Collapsible Live Theme Preview Strip (detail tabs only)
     SettingsCard {
-        visible: root.showPreview
+        visible: root.showPreview && root.tab !== "style"
         padding: Theme.spaceXxs
         ThemePreviewStrip { Layout.fillWidth: true }
     }
@@ -124,14 +128,253 @@ ColumnLayout {
     SettingsPillGroup {
         selectedId: root.tab
         model: [
-            { id: "profiles", label: "Profiles", icon: "style" },
-            { id: "colors",   label: "Colors",   icon: "palette" },
-            { id: "surfaces", label: "Surfaces", icon: "opacity" },
-            { id: "shape",    label: "Shape",    icon: "rounded_corner" },
-            { id: "type",     label: "Type",     icon: "text_fields" },
-            { id: "sync",     label: "OS Sync",  icon: "sync" }
+            { id: "style",    label: "Style" },
+            { id: "profiles", label: "Profiles" },
+            { id: "colors",   label: "Colors" },
+            { id: "surfaces", label: "Surfaces" },
+            { id: "shape",    label: "Shape" },
+            { id: "type",     label: "Type" },
+            { id: "sync",     label: "OS Sync" }
         ]
         onPicked: id => root.tab = id
+    }
+
+
+    // ---- Style: the everyday controls (theme cards, accent, opacity, corners, sync) ----
+    ColumnLayout {
+        id: styleTab
+        visible: root.tab === "style"
+        Layout.fillWidth: true
+        spacing: 16
+
+        readonly property string wallUrl: Wallpapers.urlForScreen(Quickshell.screens[0]?.name ?? "")
+        readonly property var customProfile: ThemeConfig.userProfiles.find(p => p.id === ThemeConfig.activeProfileId)
+            ?? ThemeConfig.userProfiles[0] ?? null
+        readonly property var cards: [
+            { id: "default", name: "Glass", p: ThemeConfig.profileById("default") },
+            { id: "cosmic-dark", name: "COSMIC Dark", p: ThemeConfig.profileById("cosmic-dark") },
+            { id: "cosmic-light", name: "COSMIC Light", p: ThemeConfig.profileById("cosmic-light") },
+            { id: customProfile ? customProfile.id : "", name: customProfile ? customProfile.name : "Custom", p: customProfile }
+        ]
+        readonly property string cornerStyle: Theme.radiusM <= 7 ? "sharp" : Theme.radiusM <= 13 ? "soft" : "round"
+        function setCorners(kind: string) {
+            if (kind === "sharp") ThemeConfig.setSettings({ radiusXs: 2, radiusS: 4, radiusM: 6, radiusL: 10, barRadius: 8 }, false);
+            else if (kind === "soft") ThemeConfig.setSettings({ radiusXs: 4, radiusS: 8, radiusM: 12, radiusL: 18, barRadius: 14 }, false);
+            else ThemeConfig.setSettings({ radiusXs: 6, radiusS: 12, radiusM: 16, radiusL: 24, barRadius: 160 }, false);
+        }
+        function setPanelOpacity(v: real) {
+            const o = Math.round(Math.max(0.3, Math.min(1, v)) * 100) / 100;
+            ThemeConfig.setSettings({
+                widgetsOpacity: o, notificationsOpacity: o, osdOpacity: o,
+                barOpacity: Math.max(0.2, Math.round((o - 0.14) * 100) / 100)
+            }, false);
+        }
+        readonly property bool syncAll: ThemeSync.syncHyprland && ThemeSync.syncGtk && ThemeSync.syncQt
+
+        GridLayout {
+            Layout.fillWidth: true
+            columns: 4
+            columnSpacing: 10
+
+            Repeater {
+                model: styleTab.cards
+                delegate: Rectangle {
+                    id: card
+                    required property var modelData
+                    readonly property var st: modelData.p?.settings ?? ThemeConfig.current
+                    readonly property bool isActive: modelData.id !== "" && ThemeConfig.activeProfileId === modelData.id
+                    readonly property bool glassy: Number(st.widgetsOpacity ?? 1) < 0.9
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    implicitHeight: 76 + 16 + 26
+                    radius: 16
+                    color: isActive ? Theme.accentSoft : cardMouse.containsMouse ? Theme.componentHover : Theme.component
+                    border.width: 1.5
+                    border.color: isActive ? Theme.accent : "transparent"
+                    Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                    ClippingRectangle {
+                        id: prev
+                        x: 8
+                        y: 8
+                        width: parent.width - 16
+                        height: 76
+                        radius: 10
+                        color: card.st.bg ?? Theme.bg
+
+                        Image {
+                            anchors.fill: parent
+                            visible: card.glassy && styleTab.wallUrl !== ""
+                            source: visible ? styleTab.wallUrl : ""
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                            sourceSize.width: 240
+                            sourceSize.height: 120
+                        }
+                        // mini bar
+                        Rectangle {
+                            x: 7; y: 7
+                            width: parent.width - 14
+                            height: 7
+                            radius: 3.5
+                            color: Theme.alpha(card.st.bg ?? Theme.bg, Number(card.st.barOpacity ?? 1) * (card.glassy ? 1.3 : 1))
+                            Rectangle { x: 3; anchors.verticalCenter: parent.verticalCenter; width: 9; height: 4; radius: 2; color: card.st.accent ?? Theme.accent }
+                        }
+                        // mini window
+                        Rectangle {
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.margins: 7
+                            width: parent.width * 0.62
+                            height: 44
+                            radius: 6
+                            color: Theme.alpha(card.st.primary ?? Theme.primary, card.glassy ? 0.72 : 1)
+                            border.width: 1
+                            border.color: Qt.rgba(1, 1, 1, 0.14)
+                            Rectangle { x: 7; y: 8; width: parent.width * 0.5; height: 4; radius: 2; color: Theme.alpha(card.st.text ?? Theme.text, 0.5) }
+                            Rectangle { x: 7; y: 17; width: parent.width * 0.35; height: 4; radius: 2; color: Theme.alpha(card.st.text ?? Theme.text, 0.3) }
+                            Rectangle { anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 6; width: 16; height: 8; radius: 4; color: card.st.accent ?? Theme.accent }
+                        }
+                        Icon {
+                            anchors.centerIn: parent
+                            visible: card.modelData.p === null
+                            icon: "add"
+                            size: 22
+                            color: Theme.textFaint
+                        }
+                    }
+
+                    RowLayout {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 8
+                        height: 26
+                        StyledText {
+                            Layout.fillWidth: true
+                            text: card.modelData.name
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                            elide: Text.ElideRight
+                        }
+                        Icon {
+                            visible: card.isActive
+                            icon: "check_circle"
+                            size: 16
+                            color: Theme.accentInk
+                        }
+                    }
+
+                    MouseArea {
+                        id: cardMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            if (card.modelData.id === "") root.tab = "profiles";
+                            else ThemeConfig.applyProfile(card.modelData.id);
+                        }
+                    }
+                }
+            }
+        }
+
+        SettingsCard {
+            SettingsRow {
+                title: "Accent color"
+                subtitle: "Used for active tiles, switches and focus rings"
+                Repeater {
+                    model: ThemeConfig.curatedAccents.slice(0, 6)
+                    delegate: Item {
+                        required property var modelData
+                        readonly property bool selected: String(ThemeConfig.current.accent || "").toUpperCase() === modelData.hex
+                        width: 32
+                        height: 32
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 30; height: 30; radius: 15
+                            color: "transparent"
+                            border.width: 2
+                            border.color: parent.selected ? parent.modelData.hex : "transparent"
+                        }
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: 22; height: 22; radius: 11
+                            color: parent.modelData.hex
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: ThemeConfig.setSetting("accent", parent.modelData.hex)
+                        }
+                    }
+                }
+                IconButton {
+                    icon: "more_horiz"
+                    tooltip: "More colors"
+                    onClicked: root.tab = "colors"
+                }
+            }
+            SettingsRow {
+                title: "Match wallpaper"
+                subtitle: "Take the accent color from the current background"
+                Toggle {
+                    checked: ThemeSync.autoWallpaperAccent
+                    onToggled: ThemeSync.setAutoWallpaperAccent(!ThemeSync.autoWallpaperAccent)
+                }
+            }
+            SettingsRow {
+                title: "Panel opacity"
+                subtitle: "Glass tint behind the bar, popups and panels"
+                StyledSlider {
+                    Layout.preferredWidth: 180
+                    Layout.preferredHeight: 28
+                    from: 0.3
+                    to: 1
+                    wheelStep: 0.02
+                    value: Theme.widgetsOpacity
+                    handleColor: Theme.textStrong
+                    onMoved: v => styleTab.setPanelOpacity(v)
+                }
+                StyledText {
+                    Layout.preferredWidth: 40
+                    horizontalAlignment: Text.AlignRight
+                    text: Math.round(Theme.widgetsOpacity * 100) + "%"
+                    font.pixelSize: 12
+                    font.features: { "tnum": 1 }
+                    color: Theme.textDim
+                }
+            }
+            SettingsRow {
+                title: "Corner style"
+                subtitle: "Rounding of panels, popups and cards"
+                SettingsPillGroup {
+                    Layout.fillWidth: false
+                    Layout.preferredWidth: 210
+                    selectedId: styleTab.cornerStyle
+                    model: [
+                        { id: "sharp", label: "Sharp" },
+                        { id: "soft", label: "Soft" },
+                        { id: "round", label: "Round" }
+                    ]
+                    onPicked: id => styleTab.setCorners(id)
+                }
+            }
+            SettingsRow {
+                title: "Sync to apps"
+                subtitle: "GTK, Qt/KDE and Hyprland borders follow this palette"
+                Toggle {
+                    checked: styleTab.syncAll
+                    onToggled: {
+                        const on = !styleTab.syncAll;
+                        if (ThemeSync.syncHyprland !== on) ThemeSync.setSyncHyprland(on);
+                        if (ThemeSync.syncGtk !== on) ThemeSync.setSyncGtk(on);
+                        if (ThemeSync.syncQt !== on) ThemeSync.setSyncQt(on);
+                    }
+                }
+            }
+        }
     }
 
     // ---- Theme Pages (lazy-loaded per active tab) ----

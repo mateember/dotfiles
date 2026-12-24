@@ -3,9 +3,9 @@ import QtQuick.Layouts
 import qs
 import qs.components
 
-// Touch-friendly segmented pill selector.
+// Segmented control: a dark well with the selected segment as a light pill.
 // Model entries: { id, label, icon? }
-RowLayout {
+Rectangle {
     id: root
 
     property var model: []
@@ -15,61 +15,72 @@ RowLayout {
     signal picked(var id)
 
     Layout.fillWidth: true
-    spacing: 6
+    implicitWidth: segRow.implicitWidth + 6
+    implicitHeight: 38
+    radius: height / 2
+    color: Qt.rgba(0, 0, 0, 0.22)
+    opacity: groupEnabled ? 1.0 : 0.45
 
-    Repeater {
-        model: root.model
+    RowLayout {
+        id: segRow
+        anchors.fill: parent
+        anchors.margins: 3
+        spacing: 2
 
-        delegate: Rectangle {
-            id: pill
-            required property var modelData
-            readonly property bool selected: String(modelData.id) === String(root.selectedId)
+        Repeater {
+            model: root.model
 
-            Layout.fillWidth: true
-            implicitHeight: 38
-            radius: Theme.radiusS
-            opacity: root.groupEnabled ? 1.0 : 0.45
-            activeFocusOnTab: root.groupEnabled
+            delegate: Rectangle {
+                id: pill
+                required property var modelData
+                readonly property bool selected: String(modelData.id) === String(root.selectedId)
 
-            color: selected ? Theme.accent
-                 : (pillMouse.pressed ? Theme.componentPressed
-                  : pillMouse.containsMouse ? Theme.componentHover
-                  : Theme.surface1)
-            border.width: activeFocus ? 1.5 : 1
-            border.color: (selected || activeFocus) ? Theme.accent : Theme.divider
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                implicitWidth: pillRow.implicitWidth + 24
+                radius: height / 2
+                activeFocusOnTab: root.groupEnabled
+                color: selected ? Theme.text
+                     : (pillMouse.pressed ? Theme.componentPressed
+                      : pillMouse.containsMouse ? Theme.componentHover
+                      : "transparent")
+                border.width: activeFocus ? 1.5 : 0
+                border.color: Theme.accent
 
-            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
-            Keys.onReturnPressed: if (root.groupEnabled) root.picked(pill.modelData.id)
-            Keys.onSpacePressed: if (root.groupEnabled) root.picked(pill.modelData.id)
+                Keys.onReturnPressed: if (root.groupEnabled) root.picked(pill.modelData.id)
+                Keys.onSpacePressed: if (root.groupEnabled) root.picked(pill.modelData.id)
 
-            RowLayout {
-                anchors.centerIn: parent
-                spacing: 6
+                RowLayout {
+                    id: pillRow
+                    anchors.centerIn: parent
+                    spacing: 6
 
-                Icon {
-                    visible: Boolean(pill.modelData.icon)
-                    icon: pill.modelData.icon || ""
-                    size: 16
-                    color: pill.selected ? Theme.fgOnAccent : Theme.accent
+                    Icon {
+                        visible: Boolean(pill.modelData.icon)
+                        icon: pill.modelData.icon || ""
+                        size: 16
+                        color: pill.selected ? Theme.onLevelFill : Theme.textDim
+                    }
+
+                    StyledText {
+                        text: pill.modelData.label || String(pill.modelData.id)
+                        font.pixelSize: 12
+                        font.weight: pill.selected ? Font.DemiBold : Font.Medium
+                        color: pill.selected ? Theme.onLevelFill : Theme.textDim
+                        elide: Text.ElideRight
+                    }
                 }
 
-                StyledText {
-                    text: pill.modelData.label || String(pill.modelData.id)
-                    font.pixelSize: Theme.fontSizeSmall
-                    font.weight: pill.selected ? Font.DemiBold : Font.Medium
-                    color: pill.selected ? Theme.fgOnAccent : Theme.text
-                    elide: Text.ElideRight
+                MouseArea {
+                    id: pillMouse
+                    anchors.fill: parent
+                    enabled: root.groupEnabled
+                    hoverEnabled: root.groupEnabled
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: root.picked(pill.modelData.id)
                 }
-            }
-
-            MouseArea {
-                id: pillMouse
-                anchors.fill: parent
-                enabled: root.groupEnabled
-                hoverEnabled: root.groupEnabled
-                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onClicked: root.picked(pill.modelData.id)
             }
         }
     }

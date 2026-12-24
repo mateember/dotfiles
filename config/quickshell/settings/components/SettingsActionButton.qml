@@ -17,7 +17,7 @@ Rectangle {
 
     implicitWidth: Math.max(40, row.implicitWidth + 24)
     implicitHeight: 36
-    radius: Theme.radiusS
+    radius: height / 2
     opacity: buttonEnabled ? 1.0 : 0.45
     activeFocusOnTab: buttonEnabled
 
@@ -37,14 +37,14 @@ Rectangle {
         }
         if (mouse.pressed) return Theme.componentPressed;
         if (mouse.containsMouse) return Theme.componentHover;
-        return Theme.primaryComponent;
+        return Theme.component;
     }
 
     border.width: activeFocus ? 1.5 : 1
     border.color: activeFocus ? Theme.accent
                 : isAccent ? Theme.accent
                 : isDanger ? Theme.alpha(Theme.destructive, 0.5)
-                : Theme.divider
+                : Theme.alpha(Theme.text, 0.07)
 
     Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
@@ -61,7 +61,7 @@ Rectangle {
             visible: root.icon !== ""
             icon: root.icon
             size: 17
-            color: root.isAccent ? Theme.fgOnAccent : root.isDanger ? Theme.destructive : Theme.accent
+            color: root.isAccent ? Theme.fgOnAccent : root.isDanger ? Theme.destructive : Theme.textDim
         }
 
         StyledText {

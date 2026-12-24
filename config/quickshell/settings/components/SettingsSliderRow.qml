@@ -36,7 +36,7 @@ ColumnLayout {
             visible: root.icon !== ""
             icon: root.icon
             size: 18
-            color: Theme.accent
+            color: Theme.textDim
         }
 
         ColumnLayout {
@@ -61,8 +61,8 @@ ColumnLayout {
         StyledText {
             visible: root.valueText !== ""
             text: root.valueText
-            font.weight: Font.DemiBold
-            color: Theme.accent
+            font.pixelSize: 13
+            color: Theme.textDim
             font.features: { "tnum": 1 }
         }
     }
@@ -89,6 +89,7 @@ ColumnLayout {
             wheelStep: root.step
             value: root.value
             enabled: root.sliderEnabled
+            handleColor: Theme.textStrong
             onMoved: v => root.moved(v)
         }
 
