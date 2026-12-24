@@ -54,6 +54,7 @@ BarButton {
 
                 property var pending: null      // Wi-Fi network waiting for a password
                 property string error: ""
+                property string confirmForgetName: ""
 
                 Component.onCompleted: {
                     Net.scanning = true;
@@ -65,10 +66,24 @@ BarButton {
                     Net.vpnSecretUuid = "";
                 }
 
+                function armConfirmForget(name: string) {
+                    confirmForgetName = name;
+                    forgetResetTimer.restart();
+                }
+
+                function clearConfirmForget() {
+                    confirmForgetName = "";
+                    forgetResetTimer.stop();
+                }
+
                 function handleBack(): bool {
                     if (pending !== null || Net.vpnSecretUuid !== "") {
                         pending = null;
                         Net.vpnSecretUuid = "";
+                        return true;
+                    }
+                    if (confirmForgetName !== "") {
+                        clearConfirmForget();
                         return true;
                     }
                     return false;
@@ -76,9 +91,16 @@ BarButton {
 
                 function activate(n) {
                     netContent.error = "";
+                    clearConfirmForget();
                     if (n.connected) n.disconnect();
                     else if (n.known || !Net.isSecure(n)) n.connect();
                     else netContent.pending = n;
+                }
+
+                Timer {
+                    id: forgetResetTimer
+                    interval: 4000
+                    onTriggered: netContent.confirmForgetName = ""
                 }
 
                 PopupHeader {
@@ -281,18 +303,44 @@ BarButton {
                         spacing: Theme.spaceXxs
 
                         ListItem {
-                            icon: Net.strengthIcon(entry.modelData.signalStrength)
-                            iconFilled: true
+                            id: wifiRow
+                            readonly property bool confirmingForget: entry.modelData.known
+                                && netContent.confirmForgetName !== ""
+                                && netContent.confirmForgetName === entry.modelData.name
+
+                            icon: confirmingForget ? "delete" : Net.strengthIcon(entry.modelData.signalStrength)
+                            iconFilled: !confirmingForget
+                            iconColor: confirmingForget ? Theme.destructive : (highlighted ? Theme.accent : Theme.text)
                             text: entry.modelData.name
-                            highlighted: entry.modelData.connected
-                            subtext: entry.modelData.stateChanging ? "Connecting…"
+                            highlighted: entry.modelData.connected && !confirmingForget
+                            subtextColor: confirmingForget ? Theme.destructive : Theme.textDim
+                            subtext: confirmingForget ? "Right-click again to forget"
+                                   : entry.modelData.stateChanging ? "Connecting…"
                                    : entry.modelData.connected ? "Connected"
                                    : entry.modelData.known ? "Saved" : ""
-                            onClicked: button => button === Qt.RightButton && entry.modelData.known
-                                       ? entry.modelData.forget() : netContent.activate(entry.modelData)
+                            onClicked: button => {
+                                if (button === Qt.RightButton) {
+                                    if (!entry.modelData.known) {
+                                        netContent.clearConfirmForget();
+                                        return;
+                                    }
+                                    if (wifiRow.confirmingForget) {
+                                        netContent.clearConfirmForget();
+                                        entry.modelData.forget();
+                                    } else {
+                                        netContent.armConfirmForget(entry.modelData.name);
+                                    }
+                                } else if (button === Qt.LeftButton) {
+                                    if (wifiRow.confirmingForget) {
+                                        netContent.clearConfirmForget();
+                                        return;
+                                    }
+                                    netContent.activate(entry.modelData);
+                                }
+                            }
 
                             Icon {
-                                visible: Net.isSecure(entry.modelData)
+                                visible: Net.isSecure(entry.modelData) && !wifiRow.confirmingForget
                                 icon: "lock"
                                 size: 14
                                 color: Theme.textDim
@@ -354,7 +402,7 @@ BarButton {
                     Layout.fillWidth: true
                     font.pixelSize: Theme.fontSizeSmall
                     color: Theme.textDim
-                    text: "Right click a saved network to forget it."
+                    text: "Right-click a saved network twice to forget it."
                 }
 
                 Separator {}
