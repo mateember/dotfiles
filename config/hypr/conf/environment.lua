@@ -7,7 +7,7 @@ hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("TERM", "kitty")
 -- Hardware cursors stay enabled; scripts/reassert-cursor.sh handles the DPMS wake cursor bug.
 hl.env("GTK_USE_PORTAL", "1")
-hl.env("BROWSER", "brave-origin")
+hl.env("BROWSER", "ardia")
 hl.env("NIXOS_OZONE_WL", "1")
 hl.env("XDG_CURRENT_DESKTOP", "Hyprland")
 hl.env("XDG_SESSION_DESKTOP", "Hyprland")

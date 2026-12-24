@@ -99,7 +99,7 @@ qs -p ~/.config/quickshell/lock.qml ipc call lock <lock|lockForSleep|wakeFromSle
 | `SUPER + SHIFT + R` | **Restart Shell** | Restarts Quickshell and reloads Hyprland config. |
 | `SUPER + C` | Terminal | Launches `kitty`. |
 | `SUPER + E` | File Manager | Launches a new `nautilus` window (`nautilus --new-window`). |
-| `SUPER + B` | Web Browser | Launches `brave-origin`. |
+| `SUPER + B` | Web Browser | Launches `ardia`. |
 | `SUPER + SHIFT + F23` | Right Control | Sends `Control_R` via Hyprland `send_shortcut`. |
 
 ### Windows & Workspaces
