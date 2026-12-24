@@ -111,7 +111,7 @@ PanelWindow {
 
     function moduleHasPopup(id: string): bool {
         return id !== "workspaces" && id !== "tray" && id !== "recorder"
-            && id !== "quicksettings";
+            && id !== "quicksettings" && id !== "power";
     }
 
     // Modules of one group sit together; a hairline separates neighbouring groups.

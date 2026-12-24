@@ -216,7 +216,7 @@ Scope {
                             tonal: true
                             icon: "power_settings_new"
                             tooltip: "Power Menu"
-                            onClicked: root.openPopup("power", win.screenName)
+                            onClicked: PowerMenu.show()
                         }
                     }
 

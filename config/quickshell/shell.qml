@@ -50,6 +50,7 @@ ShellRoot {
     OsdWindow {}
     OsdTriggers {}
     PolkitPrompt {}
+    PowerOverlay {}
     // The lock screen is a separate Quickshell instance: lock.qml, started by hypr/scripts/lock.sh.
     QuickSettings {}
     HoverTooltip {}
@@ -89,6 +90,6 @@ ShellRoot {
     }
     IpcHandler {
         target: "power"
-        function toggle(): void { Popups.toggle("power@" + focusedScreenName()); }
+        function toggle(): void { PowerMenu.toggle(); }
     }
 }
