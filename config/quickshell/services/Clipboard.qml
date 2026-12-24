@@ -65,23 +65,28 @@ Singleton {
         root.entries = [];
     }
 
+    function _matchesPin(pinText: string, previewText: string): bool {
+        const normPin = String(pinText || "").trim().replace(/\s+/g, " ");
+        const normPreview = String(previewText || "").trim().replace(/\s+/g, " ");
+        if (!normPin || !normPreview) return false;
+        if (normPin === normPreview) return true;
+        // cliphist truncates previews longer than -preview-width (default 100) with a trailing "…".
+        if (normPreview.endsWith("…") && normPreview.length >= 100) {
+            const prefix = normPreview.slice(0, -1).replace(/\s+$/, "");
+            return prefix.length > 0 && normPin.length > prefix.length && normPin.startsWith(prefix);
+        }
+        return false;
+    }
+
     function isPinnedPreview(previewText: string): bool {
-        const norm = String(previewText || "").trim();
-        if (!norm) return false;
-        return root.pins.some(p => {
-            const pt = String(p.text || "").trim();
-            return pt === norm || pt.replace(/\s+/g, " ").startsWith(norm.slice(0, 60));
-        });
+        if (!String(previewText || "").trim()) return false;
+        return root.pins.some(p => _matchesPin(p.text, previewText));
     }
 
     function pinEntry(entry) {
         if (!entry || entry.isImage) return;
         // If already pinned, unpin matching item.
-        const norm = String(entry.text || "").trim();
-        const existing = root.pins.find(p => {
-            const pt = String(p.text || "").trim();
-            return pt === norm || pt.replace(/\s+/g, " ").startsWith(norm.slice(0, 60));
-        });
+        const existing = root.pins.find(p => _matchesPin(p.text, entry.text));
         if (existing) {
             unpin(existing.id);
             return;
