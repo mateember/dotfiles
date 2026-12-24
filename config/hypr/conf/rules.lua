@@ -158,7 +158,7 @@ rule({ match = { title = "^(Ultimate Chicken Horse)$" }, fullscreen = true })
 -- Layer Rules (Quickshell frosted glass blur)
 hl.layer_rule({
     name = "hcs-blur",
-    match = { namespace = "^(hcs-(bar|popup|launcher|overview|osd|toast|notifications|quicksettings|power))$" },
+    match = { namespace = "^(hcs-(bar|popup|launcher|overview|osd|toast|notifications|quicksettings|power|polkit))$" },
     blur = true,
     blur_popups = true,
     ignore_alpha = 0.05,
