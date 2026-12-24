@@ -198,6 +198,30 @@ Singleton {
         onTriggered: root.refreshDetails()
     }
 
+    function _splitNmcliTerse(line: string): var {
+        const cols = [];
+        let cur = "";
+        for (let i = 0; i < line.length; i++) {
+            const ch = line.charAt(i);
+            if (ch === "\\" && i + 1 < line.length) {
+                const next = line.charAt(i + 1);
+                if (next === ":" || next === "\\") {
+                    cur += next;
+                    i++;
+                    continue;
+                }
+            }
+            if (ch === ":") {
+                cols.push(cur);
+                cur = "";
+            } else {
+                cur += ch;
+            }
+        }
+        cols.push(cur);
+        return cols;
+    }
+
     Process {
         id: savedWifiProc
         command: ["timeout", "4", "nmcli", "-t", "-f", "NAME,UUID,TYPE,AUTOCONNECT,ACTIVE", "connection", "show"]
@@ -206,7 +230,7 @@ Singleton {
                 const out = [];
                 for (const line of text.split("\n")) {
                     if (!line.trim()) continue;
-                    const cols = line.split(/(?<!\\):/).map(p => p.replace(/\\:/g, ":").replace(/\\\\/g, "\\"));
+                    const cols = root._splitNmcliTerse(line);
                     if (cols.length < 5) continue;
                     if (cols[2] !== "802-11-wireless") continue;
                     out.push({
