@@ -300,11 +300,17 @@ if app_name.lower().strip() in trusted_senders:
         dismiss(n);
     }
 
-    // Seconds the toast stays up before fading out (configurable default; 10s for critical).
+    // Seconds the toast stays up before fading out (0 = persistent until dismissed).
+    // Per freedesktop spec, critical notifications do not auto-expire unless an explicit
+    // positive expireTimeout was requested by the sender.
     function timeoutFor(n): real {
         if (!n) return root.defaultTimeoutSec;
-        if (n.urgency === NotificationUrgency.Critical) return 10;
         let t = n.expireTimeout;
+        if (n.urgency === NotificationUrgency.Critical) {
+            if (t <= 0) return 0;
+            if (t > 100) t = t / 1000.0;
+            return Math.max(3.0, t);
+        }
         if (t <= 0) return root.defaultTimeoutSec;
         // FreeDesktop expire_timeout is sometimes passed in milliseconds (e.g. 5000)
         if (t > 100) t = t / 1000.0;

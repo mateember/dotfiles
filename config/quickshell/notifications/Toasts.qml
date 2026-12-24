@@ -55,7 +55,8 @@ PanelWindow {
                 Layout.fillWidth: true
                 implicitHeight: card.implicitHeight
 
-                property real totalMs: Math.max(1000, Notifs.timeoutFor(wrapper.modelData) * 1000)
+                readonly property real timeoutSec: Notifs.timeoutFor(wrapper.modelData)
+                property real totalMs: timeoutSec > 0 ? Math.max(1000, timeoutSec * 1000) : 0
                 property real elapsedMs: 0
                 property bool fadingOut: false
                 property bool swipedOut: false
@@ -73,7 +74,7 @@ PanelWindow {
                     notification: wrapper.modelData
                     toast: true
                     showProgress: wrapper.totalMs > 0
-                    progress: Math.max(0, 1.0 - (wrapper.elapsedMs / wrapper.totalMs))
+                    progress: wrapper.totalMs > 0 ? Math.max(0, 1.0 - (wrapper.elapsedMs / wrapper.totalMs)) : 1.0
 
                     // Fade smoothly as user drags horizontally
                     opacity: 0
@@ -182,7 +183,7 @@ PanelWindow {
                 Timer {
                     interval: 50
                     repeat: true
-                    running: !wrapper.paused
+                    running: wrapper.totalMs > 0 && !wrapper.paused
                     onTriggered: {
                         wrapper.elapsedMs += 50;
                         if (wrapper.elapsedMs >= wrapper.totalMs) {
