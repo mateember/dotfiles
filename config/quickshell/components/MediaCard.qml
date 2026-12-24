@@ -5,31 +5,39 @@ import Quickshell.Widgets
 import qs
 import qs.services
 
-// Compact now-playing card: cover, title, artist, previous / play-pause / next.
+// Compact now-playing row: cover, title, artist, a thin progress line, previous / play-pause / next.
 // Used in the quick settings panel and the notification center. Hidden without a player.
 Rectangle {
     id: root
 
     readonly property MprisPlayer player: Media.active
+    readonly property bool hasProgress: !!player && (player.lengthSupported ?? false) && player.length > 0
 
     visible: !!player
     Layout.fillWidth: true
-    // Cover (56) + 8 px margin above and below; everything in the row is vertically centered.
-    implicitHeight: 56 + 2 * Theme.spaceXxs
+    implicitHeight: 44 + 2 * 10
     radius: Theme.radiusM
     color: Theme.component
 
+    // MPRIS does not push position updates; poll while visible and playing.
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.visible && root.hasProgress && Media.playing
+        onTriggered: root.player?.positionChanged()
+    }
+
     RowLayout {
         anchors.fill: parent
-        anchors.leftMargin: Theme.spaceXxs
-        anchors.rightMargin: Theme.spaceXs
-        spacing: Theme.spaceXs
+        anchors.leftMargin: 10
+        anchors.rightMargin: 8
+        spacing: 10
 
         ClippingRectangle {
             Layout.alignment: Qt.AlignVCenter
-            implicitWidth: 56
-            implicitHeight: 56
-            radius: Theme.radiusS
+            implicitWidth: 44
+            implicitHeight: 44
+            radius: 10
             color: Theme.componentHover
             Image {
                 id: artImg
@@ -37,14 +45,14 @@ Rectangle {
                 source: Media.artUrl
                 fillMode: Image.PreserveAspectCrop
                 asynchronous: true
-                sourceSize.width: 112
-                sourceSize.height: 112
+                sourceSize.width: 88
+                sourceSize.height: 88
             }
             Icon {
                 anchors.centerIn: parent
                 visible: artImg.status !== Image.Ready
                 icon: "music_note"
-                size: 26
+                size: 22
                 color: Theme.textDim
             }
         }
@@ -56,32 +64,53 @@ Rectangle {
             StyledText {
                 Layout.fillWidth: true
                 text: root.player?.trackTitle || root.player?.identity || ""
-                font.weight: Font.DemiBold
+                font.pixelSize: 14
+                font.weight: Font.Medium
                 elide: Text.ElideRight
             }
             StyledText {
                 Layout.fillWidth: true
                 visible: text !== ""
                 // Artist, or the player's name when the track has a title but no artist.
-                text: root.player?.trackArtist || (root.player?.trackTitle ? root.player?.identity ?? "" : "")
-                color: Theme.textDim
-                font.pixelSize: Theme.fontSizeSmall
+                text: {
+                    const artist = root.player?.trackArtist || "";
+                    const app = root.player?.identity || "";
+                    if (artist && app) return artist + " · " + app;
+                    return artist || (root.player?.trackTitle ? app : "");
+                }
+                color: Theme.textFaint
+                font.pixelSize: 12
                 elide: Text.ElideRight
+            }
+            Rectangle {
+                visible: root.hasProgress
+                Layout.fillWidth: true
+                Layout.topMargin: 7
+                implicitHeight: 3
+                radius: 1.5
+                color: Theme.alpha(Theme.text, 0.14)
+                Rectangle {
+                    width: parent.width * Math.max(0, Math.min(1, (root.player?.position ?? 0) / Math.max(1, root.player?.length ?? 1)))
+                    height: parent.height
+                    radius: parent.radius
+                    color: Theme.textDim
+                }
             }
         }
 
-        IconButton { Layout.alignment: Qt.AlignVCenter; icon: "skip_previous"; filled: true; enabled: root.player?.canGoPrevious ?? false; onClicked: Media.previous() }
-        IconButton {
+        RowLayout {
             Layout.alignment: Qt.AlignVCenter
-            icon: Media.playing ? "pause" : "play_arrow"
-            filled: true
-            highlighted: true
-            enabled: root.player?.canTogglePlaying ?? false
-            implicitWidth: 38
-            implicitHeight: 38
-            iconSize: 22
-            onClicked: Media.togglePlaying()
+            spacing: 2
+            IconButton { icon: "skip_previous"; filled: true; iconSize: 20; enabled: root.player?.canGoPrevious ?? false; onClicked: Media.previous() }
+            IconButton {
+                icon: Media.playing ? "pause" : "play_arrow"
+                filled: true
+                tonal: true
+                iconSize: 20
+                enabled: root.player?.canTogglePlaying ?? false
+                onClicked: Media.togglePlaying()
+            }
+            IconButton { icon: "skip_next"; filled: true; iconSize: 20; enabled: root.player?.canGoNext ?? false; onClicked: Media.next() }
         }
-        IconButton { Layout.alignment: Qt.AlignVCenter; icon: "skip_next"; filled: true; enabled: root.player?.canGoNext ?? false; onClicked: Media.next() }
     }
 }

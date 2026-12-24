@@ -9,7 +9,8 @@ Rectangle {
     property string icon: ""
     property bool filled: false
     property real iconSize: Theme.iconSize
-    property bool highlighted: false   // amber background (e.g. "on" state)
+    property bool highlighted: false   // accent background (e.g. "on" state)
+    property bool tonal: false         // subtle filled background (e.g. a play button)
     property bool enabled: true
     property string tooltip: ""
 
@@ -24,6 +25,7 @@ Rectangle {
     color: highlighted ? (mouse.containsMouse ? Theme.accentHover : Theme.accent)
          : mouse.pressed ? Theme.componentPressed
          : mouse.containsMouse ? Theme.componentHover
+         : tonal ? Theme.component
          : "transparent"
     opacity: enabled ? 1 : 0.4
     Behavior on color { ColorAnimation { duration: Theme.animFast } }
