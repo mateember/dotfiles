@@ -28,12 +28,11 @@ Scope {
             id: win
 
             screen: {
-                const mon = Hyprland.focusedMonitor;
-                if (mon) {
+                if (Hypr.overviewScreen !== "") {
                     for (const s of Quickshell.screens)
-                        if (s.name === mon.name) return s;
+                        if (s.name === Hypr.overviewScreen) return s;
                 }
-                return Quickshell.screens[0];
+                return Quickshell.screens[0] ?? null;
             }
 
             anchors { top: true; bottom: true; left: true; right: true }
@@ -922,15 +921,14 @@ Scope {
             }
 
             Component.onCompleted: {
-                Popups.close();
-                QuickSettingsState.close();
+                Popups.closeModals("overview");
                 win.resetForOpen();
             }
 
             // Dimmed backdrop; clicking outside closes the Overview.
             Rectangle {
                 anchors.fill: parent
-                color: Qt.rgba(0.06, 0.06, 0.07, 0.78 * root.animProgress)
+                color: Theme.alpha(Theme.shade, 0.78 * root.animProgress)
 
                 MouseArea {
                     anchors.fill: parent
@@ -1129,9 +1127,9 @@ Scope {
                                             Layout.fillWidth: true
                                             implicitHeight: 42
                                             radius: Theme.radiusM
-                                            color: monColItem.isDropTargetHeader ? Theme.alpha(Theme.accent, 0.22)
-                                                 : (monHeaderHover.containsMouse && !win.isDragging ? Theme.componentHover
-                                                 : (monColItem.isSelectedMonitor ? Theme.alpha(Theme.accent, 0.08) : Theme.overviewBg))
+                                            color: monColItem.isDropTargetHeader ? Qt.tint(Theme.overviewBg, Theme.alpha(Theme.accent, 0.22))
+                                                 : (monHeaderHover.containsMouse && !win.isDragging ? Qt.tint(Theme.overviewBg, Theme.componentHover)
+                                                 : (monColItem.isSelectedMonitor ? Qt.tint(Theme.overviewBg, Theme.alpha(Theme.accent, 0.08)) : Theme.overviewBg))
                                             border.width: monColItem.isDropTargetHeader ? 2 : 1
                                             border.color: monColItem.isDropTargetHeader ? Theme.accent
                                                         : (monColItem.isSelectedMonitor ? Theme.alpha(Theme.accent, 0.55)
@@ -1279,12 +1277,12 @@ Scope {
                                                     height: parent.height
                                                     anchors.horizontalCenter: parent.horizontalCenter
                                                     radius: win.hasMultiMonitor ? Theme.radiusM + 4 : Theme.radiusL
-                                                    color: (wsRowItem.isDropTargetRow && win.dropMode === "workspace") ? Theme.alpha(Theme.accent, 0.16)
-                                                         : (wsRowItem.isDropTargetRow ? Theme.alpha(Theme.accent, 0.12)
-                                                         : (wsRowItem.isSelected ? Theme.alpha(Theme.accent, 0.11)
-                                                         : (wsRowItem.isFocusedHypr ? Theme.alpha(Theme.accent, 0.05)
-                                                         : (wsRowItem.isMonActive ? Theme.alpha(Theme.accent, 0.03)
-                                                         : (wsBgHover.containsMouse ? Theme.componentHover : Theme.overviewBg)))))
+                                                    color: (wsRowItem.isDropTargetRow && win.dropMode === "workspace") ? Qt.tint(Theme.overviewBg, Theme.alpha(Theme.accent, 0.18))
+                                                         : (wsRowItem.isDropTargetRow ? Qt.tint(Theme.overviewBg, Theme.alpha(Theme.accent, 0.14))
+                                                         : (wsRowItem.isSelected ? Qt.tint(Theme.overviewBg, Theme.alpha(Theme.accent, 0.12))
+                                                         : (wsRowItem.isFocusedHypr ? Qt.tint(Theme.overviewBg, Theme.alpha(Theme.accent, 0.06))
+                                                         : (wsRowItem.isMonActive ? Qt.tint(Theme.overviewBg, Theme.alpha(Theme.accent, 0.04))
+                                                         : (wsBgHover.containsMouse ? Qt.tint(Theme.overviewBg, Theme.componentHover) : Theme.overviewBg)))))
                                                     border.width: (wsRowItem.isDropTargetRow || wsRowItem.isSelected) ? 2 : 1
                                                     border.color: (wsRowItem.isDropTargetRow || wsRowItem.isSelected) ? Theme.accent
                                                                 : (wsRowItem.isFocusedHypr ? Theme.alpha(Theme.accent, 0.48)
@@ -1462,7 +1460,7 @@ Scope {
                                                                                     radius: Theme.radiusM
                                                                                     opacity: isDraggedCard ? 0.32 : 1.0
                                                                                     color: isSwapTarget ? Theme.alpha(Theme.accent, 0.18)
-                                                                                         : (isWinSelected ? Qt.rgba(0.22, 0.22, 0.25, 0.94) : Qt.rgba(0.10, 0.10, 0.12, 0.92))
+                                                                                         : (isWinSelected ? Theme.alpha(Theme.secondary, 0.94) : Theme.alpha(Theme.bg, 0.92))
                                                                                     border.width: (isSwapTarget || isWinSelected) ? 2 : 1
                                                                                     border.color: (isSwapTarget || isWinSelected) ? Theme.accent
                                                                                                 : (winHover.containsMouse && !win.isDragging ? Theme.alpha(Theme.text, 0.42) : Theme.panelBorder)
@@ -1539,7 +1537,7 @@ Scope {
                                                                                             Layout.fillWidth: true
                                                                                             Layout.fillHeight: true
                                                                                             radius: Theme.radiusS
-                                                                                            color: Qt.rgba(0.08, 0.08, 0.09, 1)
+                                                                                            color: Theme.bg
 
                                                                                             ScreencopyView {
                                                                                                 id: preview
@@ -1693,7 +1691,7 @@ Scope {
                     x: Math.max(0, Math.min(slideContainer.width - width, win.dragX - win.dragHotspotX))
                     y: Math.max(0, Math.min(slideContainer.height - height, win.dragY - win.dragHotspotY))
                     radius: Theme.radiusM
-                    color: Qt.rgba(0.15, 0.15, 0.18, 0.96)
+                    color: Theme.alpha(Theme.primary, 0.96)
                     border.width: 2
                     border.color: Theme.accent
                     opacity: 0.95
@@ -1708,7 +1706,7 @@ Scope {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             radius: Theme.radiusS
-                            color: Qt.rgba(0.08, 0.08, 0.09, 1)
+                            color: Theme.bg
 
                             ScreencopyView {
                                 id: ghostPreview

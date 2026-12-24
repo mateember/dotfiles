@@ -38,6 +38,15 @@ Item {
         || (controller.wallpaperReady && (stage.wallpaperUrl === "" || wallImage.status === Image.Ready || wallImage.status === Image.Error))
     property bool showPassword: false
 
+    // Theme-derived chip surfaces (readable in both dark and light profiles over darkened wallpaper).
+    readonly property color chipBg: Theme.alpha(Theme.bg, 0.72)
+    readonly property color chipHoverBg: Theme.alpha(Theme.primary, 0.86)
+    readonly property color chipPressedBg: Theme.alpha(Theme.secondary, 0.94)
+    readonly property color chipBorder: Theme.componentDivider
+    // Light text for elements drawn directly over the darkened blurred wallpaper.
+    readonly property color backdropText: "#EEEEEE"
+    readonly property color backdropTextDim: Qt.rgba(1, 1, 1, 0.72)
+
     opacity: 0
     Component.onCompleted: {
         fadeIn.start();
@@ -149,7 +158,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(0, 0, 0, 0.22)
+        color: Theme.alpha(Theme.shade, 0.22)
     }
 
     MouseArea {
@@ -184,7 +193,7 @@ Item {
                     text: Time.format("HH")
                     font.pixelSize: 104
                     font.weight: Font.Bold
-                    color: Theme.text
+                    color: stage.backdropText
                 }
                 Item {
                     width: colonText.implicitWidth
@@ -204,7 +213,7 @@ Item {
                     text: Time.format("mm")
                     font.pixelSize: 104
                     font.weight: Font.Light
-                    color: Theme.text
+                    color: stage.backdropText
                 }
             }
 
@@ -214,7 +223,7 @@ Item {
                 text: Time.format("dddd, MMMM d")
                 font.pixelSize: 19
                 font.weight: Font.Normal
-                color: Theme.text
+                color: stage.backdropText
             }
 
             // Privacy-safe glanceability chips: ONLY upcoming event time (never title) & unread count
@@ -244,9 +253,9 @@ Item {
                     implicitWidth: evChipRow.implicitWidth + 18
                     implicitHeight: 28
                     radius: 14
-                    color: Qt.rgba(0.11, 0.11, 0.11, 0.56)
+                    color: stage.chipBg
                     border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.12)
+                    border.color: stage.chipBorder
 
                     RowLayout {
                         id: evChipRow
@@ -263,9 +272,9 @@ Item {
                     implicitWidth: ncRow.implicitWidth + 18
                     implicitHeight: 28
                     radius: 14
-                    color: Qt.rgba(0.11, 0.11, 0.11, 0.56)
+                    color: stage.chipBg
                     border.width: 1
-                    border.color: Qt.rgba(1, 1, 1, 0.12)
+                    border.color: stage.chipBorder
 
                     RowLayout {
                         id: ncRow
@@ -362,7 +371,7 @@ Item {
             text: stage.controller.greetingText
             font.pixelSize: 17
             font.weight: Font.Medium
-            color: Theme.text
+            color: stage.backdropText
         }
 
         Item {
@@ -377,7 +386,7 @@ Item {
                 width: 316
                 height: 46
                 radius: 23
-                color: Qt.rgba(0.16, 0.16, 0.16, 0.88)
+                color: Theme.alpha(Theme.primary, 0.88)
                 border.width: 2
                 border.color: stage.controller.errorText !== "" ? Theme.destructive
                             : (stage.controller.faceScanning || stage.controller.submittingPassword || passwordInput.text.length > 0) ? Theme.accent
@@ -540,7 +549,7 @@ Item {
                 : (stage.controller.faceScanning && passwordInput.text.length === 0) ? "Looking for you · or type password"
                 : ""
             opacity: text !== "" ? 1.0 : 0.0
-            color: stage.controller.errorText !== "" ? Theme.destructive : Theme.textDim
+            color: stage.controller.errorText !== "" ? Theme.destructive : stage.backdropTextDim
             font.pixelSize: Theme.fontSizeSmall
             Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
         }
@@ -556,7 +565,7 @@ Item {
                 implicitWidth: capsRow.implicitWidth + 16
                 implicitHeight: 26
                 radius: 13
-                color: Theme.alpha(Theme.warning, 0.22)
+                color: Qt.tint(stage.chipBg, Theme.alpha(Theme.warning, 0.22))
                 border.width: 1
                 border.color: Theme.warning
                 RowLayout {
@@ -573,9 +582,9 @@ Item {
                 implicitWidth: kbRow.implicitWidth + 16
                 implicitHeight: 26
                 radius: 13
-                color: Qt.rgba(0.11, 0.11, 0.11, 0.62)
+                color: stage.chipBg
                 border.width: 1
-                border.color: Qt.rgba(1, 1, 1, 0.12)
+                border.color: stage.chipBorder
                 RowLayout {
                     id: kbRow
                     anchors.centerIn: parent
@@ -617,9 +626,9 @@ Item {
             implicitWidth: Math.min(440, mediaRow.implicitWidth + Theme.spaceXs + (canStopMedia ? Theme.spaceXxs : Theme.spaceXs))
             implicitHeight: 32
             radius: 16
-            color: Qt.rgba(0.11, 0.11, 0.11, 0.62)
+            color: stage.chipBg
             border.width: 1
-            border.color: Qt.rgba(1, 1, 1, 0.10)
+            border.color: stage.chipBorder
 
             RowLayout {
                 id: mediaRow
@@ -664,9 +673,9 @@ Item {
                 implicitWidth: lockWxRow.implicitWidth + 2 * Theme.spaceXs
                 implicitHeight: 32
                 radius: 16
-                color: Qt.rgba(0.11, 0.11, 0.11, 0.62)
+                color: stage.chipBg
                 border.width: 1
-                border.color: Qt.rgba(1, 1, 1, 0.10)
+                border.color: stage.chipBorder
                 RowLayout {
                     id: lockWxRow
                     anchors.centerIn: parent
@@ -681,9 +690,9 @@ Item {
                 implicitWidth: batRow.implicitWidth + 2 * Theme.spaceXs
                 implicitHeight: 32
                 radius: 16
-                color: Qt.rgba(0.11, 0.11, 0.11, 0.62)
+                color: stage.chipBg
                 border.width: 1
-                border.color: Qt.rgba(1, 1, 1, 0.10)
+                border.color: stage.chipBorder
 
                 RowLayout {
                     id: batRow
@@ -711,11 +720,11 @@ Item {
                 implicitWidth: suspendRow.implicitWidth + 2 * Theme.spaceXs
                 implicitHeight: 32
                 radius: 16
-                color: suspendMouse.pressed ? Qt.rgba(1, 1, 1, 0.22)
-                     : suspendMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.14)
-                     : Qt.rgba(0.11, 0.11, 0.11, 0.62)
+                color: suspendMouse.pressed ? stage.chipPressedBg
+                     : suspendMouse.containsMouse ? stage.chipHoverBg
+                     : stage.chipBg
                 border.width: 1
-                border.color: suspendMouse.containsMouse ? Theme.accent : Qt.rgba(1, 1, 1, 0.10)
+                border.color: suspendMouse.containsMouse ? Theme.accent : stage.chipBorder
 
                 Behavior on color { ColorAnimation { duration: Theme.animFast } }
                 Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
@@ -754,11 +763,11 @@ Item {
                 implicitWidth: rebootRow.implicitWidth + 2 * Theme.spaceXs
                 implicitHeight: 32
                 radius: 16
-                color: armed ? Theme.alpha(Theme.warning, 0.30)
-                     : rebootMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.14)
-                     : Qt.rgba(0.11, 0.11, 0.11, 0.62)
+                color: armed ? Qt.tint(stage.chipBg, Theme.alpha(Theme.warning, 0.30))
+                     : rebootMouse.containsMouse ? stage.chipHoverBg
+                     : stage.chipBg
                 border.width: 1
-                border.color: armed ? Theme.warning : Qt.rgba(1, 1, 1, 0.10)
+                border.color: armed ? Theme.warning : stage.chipBorder
                 RowLayout {
                     id: rebootRow
                     anchors.centerIn: parent
@@ -792,11 +801,11 @@ Item {
                 implicitWidth: poRow.implicitWidth + 2 * Theme.spaceXs
                 implicitHeight: 32
                 radius: 16
-                color: armed ? Theme.alpha(Theme.destructive, 0.30)
-                     : poMouse.containsMouse ? Qt.rgba(1, 1, 1, 0.14)
-                     : Qt.rgba(0.11, 0.11, 0.11, 0.62)
+                color: armed ? Qt.tint(stage.chipBg, Theme.alpha(Theme.destructive, 0.30))
+                     : poMouse.containsMouse ? stage.chipHoverBg
+                     : stage.chipBg
                 border.width: 1
-                border.color: armed ? Theme.destructive : Qt.rgba(1, 1, 1, 0.10)
+                border.color: armed ? Theme.destructive : stage.chipBorder
                 RowLayout {
                     id: poRow
                     anchors.centerIn: parent
