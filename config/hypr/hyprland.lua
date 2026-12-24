@@ -51,7 +51,43 @@ function hcs_enable_laptop_panel(opts)
     hl.monitor(spec)
 end
 
-hcs_enable_laptop_panel()
+local function hcs_lid_closed()
+    local p = io.popen("cat /proc/acpi/button/lid/*/state 2>/dev/null", "r")
+    if not p then return false end
+    local s = p:read("*a") or ""
+    p:close()
+    return s:lower():match("closed") ~= nil
+end
+
+local function hcs_has_external_output()
+    local ok, mons = pcall(hl.get_monitors)
+    if ok and type(mons) == "table" then
+        for _, m in ipairs(mons) do
+            local name = tostring(m.name or "")
+            if name == "REMOTE" or (name ~= "" and name ~= "eDP-1" and not m.disabled and not name:match("^HEADLESS%-")) then
+                return true
+            end
+        end
+    end
+    local p = io.popen("grep -l '^connected$' /sys/class/drm/card*-*/status 2>/dev/null", "r")
+    if p then
+        for line in p:lines() do
+            local conn = line:match("/card%d+%-(.+)/status$")
+            if conn and not conn:match("^eDP%-") and not conn:match("^LVDS%-") then
+                p:close()
+                return true
+            end
+        end
+        p:close()
+    end
+    return false
+end
+
+if hcs_lid_closed() and hcs_has_external_output() then
+    hl.monitor({ output = "eDP-1", disabled = true })
+else
+    hcs_enable_laptop_panel()
+end
 hl.monitor({ output = "desc:Dell Inc. DELL U2412M 0FFXD4152LWL", mode = "1920x1200@59.9500", position = "320x-1200", scale = 1, vrr = 0 })
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
 

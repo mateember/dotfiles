@@ -353,16 +353,16 @@ hl.bind("SUPER + CTRL + mouse:272", hl.dsp.window.resize(), { mouse = true })
 -- Lid switch: suspend if no external physical monitor is connected and no Sunshine stream
 -- (REMOTE output) is active, otherwise disable laptop panel
 hl.bind("switch:on:Lid Switch", function()
-    local physical, remote = 0, false
+    local external, remote = 0, false
     for _, m in ipairs(hl.get_monitors()) do
         local name = tostring(m.name or "")
         if name == "REMOTE" then
             remote = true
-        elseif not m.disabled and not name:match("^HEADLESS%-") then
-            physical = physical + 1
+        elseif not m.disabled and name ~= "eDP-1" and not name:match("^HEADLESS%-") then
+            external = external + 1
         end
     end
-    if physical <= 1 and not remote then
+    if external == 0 and not remote then
         hl.exec_cmd("systemctl suspend")
     else
         hl.monitor({ output = "eDP-1", disabled = true })
