@@ -15,6 +15,14 @@ ColumnLayout {
     property bool showEffects: false
     property string targetScreen: Quickshell.screens.length > 0 ? Quickshell.screens[0].name : ""
 
+    function handleBack(): bool {
+        if (root.showEffects) {
+            root.showEffects = false;
+            return true;
+        }
+        return false;
+    }
+
     SettingsPageHeader {
         icon: "photo_library"
         title: root.showEffects ? "Background Effects" : "Background & Wallpaper"

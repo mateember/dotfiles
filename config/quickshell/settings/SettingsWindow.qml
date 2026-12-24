@@ -146,11 +146,17 @@ Scope {
                         contentFlick.contentY = 0;
                         e.accepted = true;
                     } else if (e.key === Qt.Key_Escape) {
-                        if (SettingsState.searchQuery !== "") {
-                            SettingsState.searchQuery = "";
-                            searchBox.text = "";
+                        const focused = win.activeFocusItem;
+                        if (focused && typeof focused.cursorPosition === "number" && typeof focused.text === "string") {
+                            focused.focus = false;
+                            rootFrame.forceActiveFocus();
                         } else if (win.drawerOpen) {
                             win.drawerOpen = false;
+                        } else if (SettingsState.searchQuery !== "") {
+                            SettingsState.searchQuery = "";
+                            searchBox.text = "";
+                        } else if (pageLoader.item && typeof pageLoader.item.handleBack === "function" && pageLoader.item.handleBack()) {
+                            rootFrame.forceActiveFocus();
                         } else {
                             SettingsState.close();
                         }

@@ -18,6 +18,26 @@ ColumnLayout {
     property bool showSavedWifi: false
     property string confirmForgetUuid: ""
 
+    function handleBack(): bool {
+        if (root.pendingWifi !== null) {
+            root.pendingWifi = null;
+            return true;
+        }
+        if (Net.vpnSecretUuid !== "") {
+            Net.vpnSecretUuid = "";
+            return true;
+        }
+        if (root.showHiddenForm) {
+            root.showHiddenForm = false;
+            return true;
+        }
+        if (root.showSavedWifi) {
+            root.showSavedWifi = false;
+            return true;
+        }
+        return false;
+    }
+
     Component.onCompleted: {
         Net.scanning = true;
         Net.refreshVpns();

@@ -16,6 +16,18 @@ ColumnLayout {
     property bool quickSaveOpen: false
     property bool showPreview: true
 
+    function handleBack(): bool {
+        if (root.quickSaveOpen) {
+            root.quickSaveOpen = false;
+            return true;
+        }
+        if (profilesLoader.item && profilesLoader.item.renamingId !== "") {
+            profilesLoader.item.renamingId = "";
+            return true;
+        }
+        return false;
+    }
+
     Component.onCompleted: applySubTab(SettingsState.activeSubTab)
 
     Connections {
@@ -124,6 +136,7 @@ ColumnLayout {
 
     // ---- Theme Pages (lazy-loaded per active tab) ----
     Loader {
+        id: profilesLoader
         Layout.fillWidth: true
         active: root.tab === "profiles"
         visible: active
