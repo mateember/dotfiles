@@ -16,6 +16,10 @@ Singleton {
     function alpha(c: color, a: real): color {
         return Qt.rgba(c.r, c.g, c.b, a);
     }
+    function _luminance(c: color): real {
+        const lin = ch => ch <= 0.03928 ? ch / 12.92 : Math.pow((ch + 0.055) / 1.055, 2.4);
+        return 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+    }
 
     // ---- accent (v2/accent) ----
     property color accent: ron("#FFAD00FF")
@@ -64,6 +68,7 @@ Singleton {
     // ---- semantic (v2/destructive, v2/success, v2/warning) ----
     property color destructive: ron("#FFA09AFF")
     readonly property color danger: destructive
+    readonly property color fgOnDestructive: _luminance(destructive) > 0.36 ? "#000000" : "#FFFFFF"
     property color success: ron("#5EDB8CFF")
     property color warning: ron("#FFA37DFF")
     readonly property color surface0: Qt.rgba(surfaceTint.r, surfaceTint.g, surfaceTint.b, Math.min(1, 0.04 * surfaceStrength))

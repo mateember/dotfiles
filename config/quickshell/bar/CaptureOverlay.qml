@@ -18,7 +18,7 @@ Scope {
         PanelWindow {
             id: win
 
-            screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
+            screen: Quickshell.screens.find(s => s.name === Recorder.targetScreen) ?? Quickshell.screens[0] ?? null
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             exclusiveZone: 0
@@ -170,12 +170,12 @@ Scope {
                                     id: stopRow
                                     anchors.centerIn: parent
                                     spacing: 6
-                                    Icon { icon: "stop_circle"; size: 16; color: "#000000" }
+                                    Icon { icon: "stop_circle"; size: 16; color: Theme.fgOnDestructive }
                                     StyledText {
                                         text: "Stop & Save"
                                         font.pixelSize: Theme.fontSizeSmall
                                         font.weight: Font.Bold
-                                        color: "#000000"
+                                        color: Theme.fgOnDestructive
                                     }
                                 }
                                 MouseArea {
