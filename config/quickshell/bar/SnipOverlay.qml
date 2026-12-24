@@ -6,7 +6,7 @@ import qs
 import qs.components
 import qs.services
 
-// COSMIC-style interactive fullscreen screenshot overlay.
+// Interactive fullscreen screenshot overlay.
 // Freezes all monitors at native DPI, supports Rectangle / Window / Screen selection
 // with 8 resize handles and drag-to-move so any selection can be post-adjusted freely.
 Scope {
@@ -117,7 +117,7 @@ Scope {
                 Rectangle {
                     anchors.fill: parent
                     visible: !keyScope.hasCutout
-                    color: Qt.rgba(0, 0, 0, 0.45)
+                    color: Qt.rgba(0, 0, 0, 0.5)
                 }
 
                 // 4-rectangle dim mask surrounding the active cutout.
@@ -129,25 +129,25 @@ Scope {
                         x: 0; y: 0
                         width: parent.width
                         height: Math.max(0, keyScope.cutY)
-                        color: Qt.rgba(0, 0, 0, 0.48)
+                        color: Qt.rgba(0, 0, 0, 0.5)
                     }
                     Rectangle {
                         x: 0; y: keyScope.cutY + keyScope.cutH
                         width: parent.width
                         height: Math.max(0, parent.height - (keyScope.cutY + keyScope.cutH))
-                        color: Qt.rgba(0, 0, 0, 0.48)
+                        color: Qt.rgba(0, 0, 0, 0.5)
                     }
                     Rectangle {
                         x: 0; y: keyScope.cutY
                         width: Math.max(0, keyScope.cutX)
                         height: Math.max(0, keyScope.cutH)
-                        color: Qt.rgba(0, 0, 0, 0.48)
+                        color: Qt.rgba(0, 0, 0, 0.5)
                     }
                     Rectangle {
                         x: keyScope.cutX + keyScope.cutW; y: keyScope.cutY
                         width: Math.max(0, parent.width - (keyScope.cutX + keyScope.cutW))
                         height: Math.max(0, keyScope.cutH)
-                        color: Qt.rgba(0, 0, 0, 0.48)
+                        color: Qt.rgba(0, 0, 0, 0.5)
                     }
                 }
 
@@ -159,8 +159,8 @@ Scope {
                     width: keyScope.cutW
                     height: keyScope.cutH
                     color: "transparent"
-                    border.color: keyScope.showSelection ? Theme.accent : Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.85)
-                    border.width: 2
+                    border.color: keyScope.showSelection ? "#FFFFFF" : Qt.rgba(1, 1, 1, 0.7)
+                    border.width: 1.5
                 }
 
                 // 8 resize handles when a selection is active on this monitor.
@@ -181,12 +181,10 @@ Scope {
                         ]
                         delegate: Rectangle {
                             required property var modelData
-                            width: 12
-                            height: 12
-                            radius: 6
+                            width: 10
+                            height: 10
+                            radius: 5
                             color: "#FFFFFF"
-                            border.color: Theme.accent
-                            border.width: 2
                             x: Math.round(modelData.hx * parent.width - width / 2)
                             y: Math.round(modelData.hy * parent.height - height / 2)
                         }
@@ -201,8 +199,6 @@ Scope {
                             height: 6
                             radius: 3
                             color: "#FFFFFF"
-                            border.color: Theme.accent
-                            border.width: 1.5
                             x: Math.round(parent.width / 2 - width / 2)
                             y: Math.round(modelData * parent.height - height / 2)
                         }
@@ -217,8 +213,6 @@ Scope {
                             height: 24
                             radius: 3
                             color: "#FFFFFF"
-                            border.color: Theme.accent
-                            border.width: 1.5
                             x: Math.round(modelData * parent.width - width / 2)
                             y: Math.round(parent.height / 2 - height / 2)
                         }
@@ -229,12 +223,10 @@ Scope {
                 Rectangle {
                     id: dimBadge
                     visible: keyScope.hasCutout && keyScope.cutW >= 20 && keyScope.cutH >= 20
-                    radius: Theme.radiusS
-                    color: Theme.popupBg
-                    border.color: Theme.popupBorder
-                    border.width: 1
+                    radius: 8
+                    color: Qt.rgba(Theme.bg.r, Theme.bg.g, Theme.bg.b, 0.85)
                     implicitWidth: dimText.implicitWidth + 16
-                    implicitHeight: dimText.implicitHeight + 8
+                    implicitHeight: 24
                     x: Math.max(8, Math.min(parent.width - width - 8, keyScope.cutX))
                     y: keyScope.cutY >= height + 10
                         ? keyScope.cutY - height - 8
@@ -253,8 +245,8 @@ Scope {
                         id: dimText
                         anchors.centerIn: parent
                         text: dimBadge.labelText
-                        font.pixelSize: Theme.fontSizeSmall
-                        font.weight: Font.Medium
+                        font.pixelSize: 12
+                        color: Theme.textDim
                         font.features: { "tnum": 1 }
                     }
                 }
@@ -456,24 +448,27 @@ Scope {
                     }
                 }
 
-                // Floating COSMIC-styled control pill on the active monitor.
+                // Floating 48px toolbar on the active monitor (moves to the top when the
+                // selection covers the bottom edge).
                 Rectangle {
                     id: toolbar
                     visible: win.isActiveScreen
                     radius: height / 2
-                    color: Theme.popupBg
+                    // This layer is not blurred (it shows a frozen frame), so stay nearly opaque.
+                    color: Theme.alpha(Theme.bg, Math.max(0.97, Theme.popupBg.a))
                     border.color: Theme.popupBorder
                     border.width: Theme.popupBorderWidth
-                    implicitWidth: barRow.implicitWidth + 2 * Theme.spaceXs
-                    implicitHeight: 50
+                    implicitWidth: barRow.implicitWidth + 10
+                    implicitHeight: 48
 
+                    readonly property bool canCommit: Snip.hasSelection || Snip.mode === "output"
                     readonly property bool bottomBlocked: Snip.hasSelection
                         && !canvasMouse.dragging
-                        && (Snip.selY + Snip.selH > parent.height - height - Theme.spaceM - 12)
-                        && (Snip.selY > height + Theme.spaceM + 12)
+                        && (Snip.selY + Snip.selH > parent.height - height - 32 - 12)
+                        && (Snip.selY > height + 32 + 12)
 
                     x: Math.round((parent.width - width) / 2)
-                    y: bottomBlocked ? Theme.spaceM : (parent.height - height - Theme.spaceM)
+                    y: bottomBlocked ? 32 : (parent.height - height - 32)
                     Behavior on y { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
                     // Swallow clicks/hovers over the toolbar so the canvas behind doesn't react.
@@ -485,119 +480,49 @@ Scope {
                     RowLayout {
                         id: barRow
                         anchors.centerIn: parent
-                        spacing: Theme.spaceXxs
+                        spacing: 2
 
-                        // Mode selector: Rectangle | Window | Screen
-                        Rectangle {
-                            implicitWidth: modeRow.implicitWidth + 6
-                            implicitHeight: 36
-                            radius: 18
-                            color: Theme.surface1
-
-                            RowLayout {
-                                id: modeRow
-                                anchors.centerIn: parent
-                                spacing: 2
-
-                                Repeater {
-                                    model: [
-                                        { id: "region", icon: "screenshot_region", label: "Rectangle" },
-                                        { id: "window", icon: "select_window", label: "Window" },
-                                        { id: "output", icon: "fullscreen", label: "Screen" }
-                                    ]
-                                    delegate: Rectangle {
-                                        id: mPill
-                                        required property var modelData
-                                        readonly property bool selected: Snip.mode === modelData.id
-                                        implicitWidth: mContent.implicitWidth + 18
-                                        implicitHeight: 30
-                                        radius: 15
-                                        color: selected ? Theme.accent : (mMouse.containsMouse ? Theme.componentHover : "transparent")
-
-                                        RowLayout {
-                                            id: mContent
-                                            anchors.centerIn: parent
-                                            spacing: 5
-                                            Icon {
-                                                icon: mPill.modelData.icon
-                                                size: 16
-                                                color: mPill.selected ? Theme.fgOnAccent : Theme.text
-                                            }
-                                            StyledText {
-                                                text: mPill.modelData.label
-                                                font.pixelSize: Theme.fontSizeSmall
-                                                font.weight: mPill.selected ? Font.DemiBold : Font.Normal
-                                                color: mPill.selected ? Theme.fgOnAccent : Theme.text
-                                            }
-                                        }
-
-                                        MouseArea {
-                                            id: mMouse
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: Snip.setMode(mPill.modelData.id)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Rectangle {
-                            width: 1
-                            height: 22
-                            color: Theme.popupBorder
-                        }
-
-                        // Action buttons: Copy | Save | Annotate
                         Repeater {
                             model: [
-                                { id: "copy", icon: "content_copy", label: "Copy", primary: true },
-                                { id: "save", icon: "save", label: "Save", primary: false },
-                                { id: "annotate", icon: "edit", label: "Annotate", primary: false }
+                                { id: "region", icon: "screenshot_region", label: "Region" },
+                                { id: "window", icon: "select_window", label: "Window" },
+                                { id: "output", icon: "fullscreen", label: "Screen" }
                             ]
-                            delegate: Rectangle {
-                                id: actBtn
+                            delegate: ToolbarButton {
                                 required property var modelData
-                                readonly property bool enabledAct: Snip.hasSelection || Snip.mode === "output"
-                                implicitWidth: actRow.implicitWidth + 20
-                                implicitHeight: 34
-                                radius: 17
-                                opacity: enabledAct ? 1.0 : 0.45
-                                color: modelData.primary
-                                    ? (actMouse.containsMouse && enabledAct ? Theme.accentHover : Theme.accent)
-                                    : (actMouse.containsMouse && enabledAct ? Theme.componentHover : Theme.button)
-
-                                RowLayout {
-                                    id: actRow
-                                    anchors.centerIn: parent
-                                    spacing: 5
-                                    Icon {
-                                        icon: actBtn.modelData.icon
-                                        size: 16
-                                        color: actBtn.modelData.primary ? Theme.fgOnAccent : Theme.text
-                                    }
-                                    StyledText {
-                                        text: actBtn.modelData.label
-                                        font.pixelSize: Theme.fontSizeSmall
-                                        font.weight: actBtn.modelData.primary ? Font.DemiBold : Font.Medium
-                                        color: actBtn.modelData.primary ? Theme.fgOnAccent : Theme.text
-                                    }
-                                }
-
-                                MouseArea {
-                                    id: actMouse
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    enabled: actBtn.enabledAct
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: Snip.commit(actBtn.modelData.id)
-                                }
+                                icon: modelData.icon
+                                label: modelData.label
+                                selected: Snip.mode === modelData.id
+                                onClicked: Snip.setMode(modelData.id)
                             }
                         }
 
-                        IconButton {
+                        Rectangle { implicitWidth: 1; implicitHeight: 22; Layout.leftMargin: 5; Layout.rightMargin: 5; color: Theme.popupBorder }
+
+                        ToolbarButton {
+                            icon: "save"
+                            enabled: toolbar.canCommit
+                            tooltip: "Save & copy (Ctrl+S)"
+                            onClicked: Snip.commit("save")
+                        }
+                        ToolbarButton {
+                            icon: "edit"
+                            enabled: toolbar.canCommit
+                            tooltip: "Annotate"
+                            onClicked: Snip.commit("annotate")
+                        }
+                        ToolbarButton {
+                            primary: true
+                            icon: "content_copy"
+                            label: "Copy"
+                            enabled: toolbar.canCommit
+                            tooltip: "Copy (Enter / Ctrl+C)"
+                            onClicked: Snip.commit("copy")
+                        }
+                        ToolbarButton {
+                            Layout.leftMargin: 2
                             icon: "close"
+                            tooltip: "Cancel (Esc)"
                             onClicked: Snip.cancel()
                         }
                     }
