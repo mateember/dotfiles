@@ -22,6 +22,8 @@ ColumnLayout {
         return draftMonitors.length > 0 ? draftMonitors[0] : null;
     }
 
+    readonly property int enabledDraftCount: draftMonitors.filter(m => !m.disabled).length
+
     function syncFromLive() {
         const list = HyprSettings.monitors.map(m => ({
             name: m.name,
@@ -34,9 +36,9 @@ ColumnLayout {
             x: m.x,
             y: m.y,
             scale: m.scale || 1,
-            vrr: m.vrr ? 1 : 0,
+            vrr: HyprSettings.resolvedMonitorVrr(m),
             transform: m.transform || 0,
-            mirror: "",
+            mirror: (m.mirrorOf && m.mirrorOf !== "none") ? String(m.mirrorOf) : "",
             availableModes: m.availableModes || []
         }));
         root.draftMonitors = list;
@@ -334,10 +336,10 @@ ColumnLayout {
                 variant: "accent"
                 icon: "check"
                 text: "Apply Arrangement"
-                buttonEnabled: root.draftDirty
+                buttonEnabled: root.draftDirty && root.enabledDraftCount > 0
                 onClicked: {
-                    HyprSettings.applyMonitorPlan(root.draftMonitors, true);
-                    root.draftDirty = false;
+                    if (HyprSettings.applyMonitorPlan(root.draftMonitors, true))
+                        root.draftDirty = false;
                 }
             }
             SettingsActionButton {
@@ -361,8 +363,13 @@ ColumnLayout {
 
             Toggle {
                 checked: root.selectedMonitor ? !root.selectedMonitor.disabled : true
-                enabled: root.draftMonitors.length > 1 || (root.selectedMonitor && root.selectedMonitor.disabled)
-                onToggled: if (root.selectedMonitor) root.updateDraft(root.selectedMonitor.name, { disabled: !root.selectedMonitor.disabled })
+                enabled: root.selectedMonitor ? (root.selectedMonitor.disabled || root.enabledDraftCount > 1) : false
+                onToggled: {
+                    if (!root.selectedMonitor) return;
+                    const willDisable = !root.selectedMonitor.disabled;
+                    if (willDisable && root.enabledDraftCount <= 1) return;
+                    root.updateDraft(root.selectedMonitor.name, { disabled: willDisable });
+                }
             }
         }
 

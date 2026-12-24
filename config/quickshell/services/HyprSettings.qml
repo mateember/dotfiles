@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import QtQml
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
@@ -24,6 +25,9 @@ Singleton {
     // Monitor safety revert countdown (seconds remaining; 0 = none pending)
     property int revertCountdown: 0
     property var _backupMonitors: null
+    property var _pendingMonitorPlan: null
+    property bool _backupHadMonitorOverride: false
+    property var _backupMonitorOverride: null
 
     // ---- Sunshine / headless virtual monitor ----
     readonly property bool sunshineActive: monitors.some(m => m.name === "REMOTE" && !m.disabled)
@@ -391,6 +395,29 @@ Singleton {
         return n === "REMOTE" || n.startsWith("HEADLESS-");
     }
 
+    function _findOverrideMonitor(list, m) {
+        if (!Array.isArray(list) || !m) return null;
+        return list.find(o => o && (
+            (o.name && m.name && o.name === m.name) ||
+            (o.description && m.description && o.description === m.description)
+        )) || null;
+    }
+
+    function resolvedMonitorVrr(m): int {
+        if (!m) return 0;
+        const pendingEntry = _findOverrideMonitor(root._pendingMonitorPlan, m);
+        if (pendingEntry && pendingEntry.vrr !== undefined && pendingEntry.vrr !== null && Number.isFinite(Number(pendingEntry.vrr)))
+            return Math.max(0, Math.round(Number(pendingEntry.vrr)));
+        const savedEntry = _findOverrideMonitor(root.overrides?.monitors, m);
+        if (savedEntry && savedEntry.vrr !== undefined && savedEntry.vrr !== null && Number.isFinite(Number(savedEntry.vrr)))
+            return Math.max(0, Math.round(Number(savedEntry.vrr)));
+        if (m.vrrLive !== undefined)
+            return m.vrrLive ? 1 : 0;
+        if (typeof m.vrr === "number" && Number.isFinite(m.vrr))
+            return Math.max(0, Math.round(m.vrr));
+        return m.vrr ? 1 : 0;
+    }
+
     function monitorSpecTableFields(m, forceOutputName: string): string {
         const out = forceOutputName || (m.name === "eDP-1" ? "eDP-1" : (m.description ? ("desc:" + m.description) : m.name));
         if (m.disabled) {
@@ -421,48 +448,74 @@ Singleton {
         return `_G.hcs_laptop_panel = { ${monitorSpecTableFields(m, "eDP-1")} }`;
     }
 
-    function applyMonitorPlan(planList, withSafetyRevert: bool) {
-        if (!Array.isArray(planList) || planList.length === 0) return;
-
-        if (withSafetyRevert) {
-            root._backupMonitors = root.monitors.map(m => ({
-                name: m.name,
-                description: m.description,
-                disabled: Boolean(m.disabled),
-                mode: `${m.width}x${m.height}@${Number(m.refreshRate).toFixed(2)}`,
-                x: m.x,
-                y: m.y,
-                scale: m.scale,
-                vrr: m.vrr ? 1 : 0,
-                transform: m.transform || 0,
-                mirror: ""
-            }));
-        }
-
+    function _applyMonitorPlanLive(planList, clearLaptopPanelOverride: bool) {
         const evalStmts = [];
+        if (clearLaptopPanelOverride) evalStmts.push("_G.hcs_laptop_panel = nil");
         for (const m of planList) {
-            if (m.name === "eDP-1" && !m.disabled) evalStmts.push(laptopPanelOverrideLua(m));
+            if (!clearLaptopPanelOverride && m.name === "eDP-1" && !m.disabled)
+                evalStmts.push(laptopPanelOverrideLua(m));
             evalStmts.push(monitorSpecToLua(m));
         }
         Quickshell.execDetached(["timeout", "4", "hyprctl", "eval", evalStmts.join("; ")]);
+        Hypr.scheduleMonitorsRefresh();
+        monRefreshDelay.restart();
+    }
 
+    function _persistMonitorPlan(planList) {
         // Persist physical monitors only (never transient Sunshine/headless REMOTE outputs).
         const persistentPlan = planList.filter(m => !isTransientMonitor(m));
         if (persistentPlan.length > 0) setOverride("monitors", persistentPlan);
         else clearOverride("monitors");
-        Hypr.scheduleMonitorsRefresh();
-        monRefreshDelay.restart();
+    }
+
+    function applyMonitorPlan(planList, withSafetyRevert: bool): bool {
+        if (!Array.isArray(planList) || planList.length === 0) return false;
+        if (!planList.some(m => m && !m.disabled)) return false;
+
+        const clonedPlan = planList.map(m => Object.assign({}, m));
 
         if (withSafetyRevert) {
+            // Keep the original confirmed backup if re-applying during an active countdown.
+            if (root._backupMonitors === null) {
+                root._backupHadMonitorOverride = Boolean(root.overrides && ("monitors" in root.overrides));
+                root._backupMonitorOverride = root._backupHadMonitorOverride
+                    ? JSON.parse(JSON.stringify(root.overrides.monitors))
+                    : null;
+                root._backupMonitors = root.monitors.map(m => ({
+                    name: m.name,
+                    description: m.description,
+                    disabled: Boolean(m.disabled),
+                    mode: `${m.width}x${m.height}@${Number(m.refreshRate).toFixed(2)}`,
+                    x: m.x,
+                    y: m.y,
+                    scale: m.scale,
+                    vrr: root.resolvedMonitorVrr(m),
+                    transform: m.transform || 0,
+                    mirror: (m.mirrorOf && m.mirrorOf !== "none") ? String(m.mirrorOf) : ""
+                }));
+            }
+            root._pendingMonitorPlan = clonedPlan;
+            _applyMonitorPlanLive(clonedPlan, false);
             root.revertCountdown = 15;
             revertTimer.restart();
+        } else {
+            _applyMonitorPlanLive(clonedPlan, false);
+            _persistMonitorPlan(clonedPlan);
         }
+        return true;
     }
 
     function confirmMonitors() {
         revertTimer.stop();
         root.revertCountdown = 0;
+        const pending = root._pendingMonitorPlan;
+        root._pendingMonitorPlan = null;
         root._backupMonitors = null;
+        root._backupHadMonitorOverride = false;
+        root._backupMonitorOverride = null;
+        if (Array.isArray(pending) && pending.length > 0) {
+            _persistMonitorPlan(pending);
+        }
     }
 
     function revertMonitors() {
@@ -470,8 +523,21 @@ Singleton {
         root.revertCountdown = 0;
         if (!root._backupMonitors) return;
         const backup = root._backupMonitors;
+        const hadOverride = root._backupHadMonitorOverride;
+        const prevOverride = root._backupMonitorOverride;
         root._backupMonitors = null;
-        applyMonitorPlan(backup, false);
+        root._pendingMonitorPlan = null;
+        root._backupHadMonitorOverride = false;
+        root._backupMonitorOverride = null;
+
+        _applyMonitorPlanLive(backup, !hadOverride);
+
+        if (hadOverride) {
+            if (JSON.stringify(root.overrides?.monitors) !== JSON.stringify(prevOverride))
+                setOverride("monitors", prevOverride);
+        } else {
+            clearOverride("monitors");
+        }
     }
 
     // ---- Sunshine Headless Virtual Display ----
@@ -628,6 +694,11 @@ Singleton {
                         root.overrides = d.overrides;
                         if (d.overrides.touchpad_sensitivity !== undefined && Number.isFinite(Number(d.overrides.touchpad_sensitivity)))
                             root.touchpadSensitivity = Number(d.overrides.touchpad_sensitivity);
+                        if (root.monitors.length > 0 && Array.isArray(d.overrides.monitors)) {
+                            root.monitors = root.monitors.map(m => Object.assign({}, m, {
+                                vrr: root.resolvedMonitorVrr(m)
+                            }));
+                        }
                     }
                     if (d.capsOsdEnabled !== undefined) root.capsOsdEnabled = Boolean(d.capsOsdEnabled);
                 }
@@ -678,24 +749,32 @@ Singleton {
                 try {
                     const list = JSON.parse(text.trim());
                     if (Array.isArray(list)) {
-                        root.monitors = list.map(m => ({
-                            id: m.id,
-                            name: m.name || "",
-                            description: m.description || "",
-                            make: m.make || "",
-                            model: m.model || "",
-                            width: Number(m.width) || 1920,
-                            height: Number(m.height) || 1080,
-                            refreshRate: Number(m.refreshRate) || 60,
-                            x: Number(m.x) || 0,
-                            y: Number(m.y) || 0,
-                            scale: Number(m.scale) || 1,
-                            transform: Number(m.transform) || 0,
-                            focused: Boolean(m.focused),
-                            disabled: Boolean(m.disabled),
-                            vrr: Boolean(m.vrr),
-                            availableModes: Array.isArray(m.availableModes) ? m.availableModes : []
-                        }));
+                        root.monitors = list.map(m => {
+                            const mirrorRaw = String(m.mirrorOf || "").trim();
+                            const mirrorOf = (mirrorRaw && mirrorRaw.toLowerCase() !== "none") ? mirrorRaw : "";
+                            const monObj = {
+                                id: m.id,
+                                name: m.name || "",
+                                description: m.description || "",
+                                make: m.make || "",
+                                model: m.model || "",
+                                width: Number(m.width) || 1920,
+                                height: Number(m.height) || 1080,
+                                refreshRate: Number(m.refreshRate) || 60,
+                                x: Number(m.x) || 0,
+                                y: Number(m.y) || 0,
+                                scale: Number(m.scale) || 1,
+                                transform: Number(m.transform) || 0,
+                                focused: Boolean(m.focused),
+                                disabled: Boolean(m.disabled),
+                                vrrLive: Boolean(m.vrr),
+                                vrr: 0,
+                                mirrorOf: mirrorOf,
+                                availableModes: Array.isArray(m.availableModes) ? m.availableModes : []
+                            };
+                            monObj.vrr = root.resolvedMonitorVrr(monObj);
+                            return monObj;
+                        });
                     }
                 } catch (e) {}
             }
@@ -726,21 +805,8 @@ Singleton {
                                 root.kbLayouts = String(mainKb.layout).split(",").map(s => s.trim()).filter(Boolean);
                             if (mainKb.options !== undefined)
                                 root.kbOptions = String(mainKb.options || "");
-                            const newCaps = Boolean(mainKb.capsLock);
-                            const newNum = Boolean(mainKb.numLock);
-                            if (root._devicesReady && newCaps !== root.capsLockOn) {
-                                root.capsLockOn = newCaps;
-                                root.lockKeyChanged("Caps Lock", newCaps);
-                            } else {
-                                root.capsLockOn = newCaps;
-                            }
-                            if (root._devicesReady && newNum !== root.numLockOn) {
-                                root.numLockOn = newNum;
-                                root.lockKeyChanged("Num Lock", newNum);
-                            } else {
-                                root.numLockOn = newNum;
-                            }
-                            root._devicesReady = true;
+                            root._applyLockKeyState("caps", Boolean(mainKb.capsLock));
+                            root._applyLockKeyState("num", Boolean(mainKb.numLock));
                         }
                     }
                     if (d && Array.isArray(d.mice)) {
@@ -755,7 +821,122 @@ Singleton {
             }
         }
     }
-    property bool _devicesReady: false
+
+    // ---- Sysfs Caps Lock / Num Lock LED Polling (works in both shell.qml and lock.qml) ----
+    property bool _capsLockInitialized: false
+    property bool _numLockInitialized: false
+    property var _capsLedPaths: []
+    property var _numLedPaths: []
+    property var _capsLedValues: ({})
+    property var _numLedValues: ({})
+
+    function _applyLockKeyState(kind: string, active: bool) {
+        if (kind === "caps") {
+            if (!root._capsLockInitialized) {
+                root.capsLockOn = active;
+                root._capsLockInitialized = true;
+            } else if (active !== root.capsLockOn) {
+                root.capsLockOn = active;
+                root.lockKeyChanged("Caps Lock", active);
+            }
+        } else if (kind === "num") {
+            if (!root._numLockInitialized) {
+                root.numLockOn = active;
+                root._numLockInitialized = true;
+            } else if (active !== root.numLockOn) {
+                root.numLockOn = active;
+                root.lockKeyChanged("Num Lock", active);
+            }
+        }
+    }
+
+    function _recordLedValue(kind: string, ledPath: string, active: bool) {
+        const map = kind === "caps" ? root._capsLedValues : root._numLedValues;
+        const paths = kind === "caps" ? root._capsLedPaths : root._numLedPaths;
+        map[ledPath] = active;
+        if (Object.keys(map).length < paths.length) return;
+        let anyOn = false;
+        for (const p of paths) {
+            if (map[p]) { anyOn = true; break; }
+        }
+        root._applyLockKeyState(kind, anyOn);
+    }
+
+    function _handleLedLoadFailed(kind: string, ledPath: string) {
+        const map = kind === "caps" ? root._capsLedValues : root._numLedValues;
+        delete map[ledPath];
+        if (!ledRediscoverDelay.running) ledRediscoverDelay.restart();
+    }
+
+    Timer {
+        id: ledRediscoverDelay
+        interval: 2000
+        onTriggered: {
+            if (!ledDiscoverProc.running) ledDiscoverProc.running = true;
+        }
+    }
+
+    Process {
+        id: ledDiscoverProc
+        command: ["sh", "-c", "for p in /sys/class/leds/*::capslock/brightness /sys/class/leds/*::numlock/brightness; do [ -r \"$p\" ] && printf '%s\\n' \"$p\"; done"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const caps = [];
+                const nums = [];
+                for (const raw of text.split("\n")) {
+                    const p = raw.trim();
+                    if (!p) continue;
+                    if (p.includes("::capslock/")) caps.push(p);
+                    else if (p.includes("::numlock/")) nums.push(p);
+                }
+                root._capsLedValues = {};
+                root._numLedValues = {};
+                root._capsLedPaths = caps;
+                root._numLedPaths = nums;
+            }
+        }
+    }
+
+    Instantiator {
+        id: capsLedViews
+        model: root._capsLedPaths
+        delegate: FileView {
+            required property string modelData
+            path: modelData
+            printErrors: false
+            onLoaded: root._recordLedValue("caps", path, (parseInt(text().trim(), 10) || 0) > 0)
+            onLoadFailed: root._handleLedLoadFailed("caps", path)
+        }
+    }
+
+    Instantiator {
+        id: numLedViews
+        model: root._numLedPaths
+        delegate: FileView {
+            required property string modelData
+            path: modelData
+            printErrors: false
+            onLoaded: root._recordLedValue("num", path, (parseInt(text().trim(), 10) || 0) > 0)
+            onLoadFailed: root._handleLedLoadFailed("num", path)
+        }
+    }
+
+    Timer {
+        id: ledPollTimer
+        interval: 400
+        repeat: true
+        running: root._capsLedPaths.length > 0 || root._numLedPaths.length > 0
+        onTriggered: {
+            for (let i = 0; i < capsLedViews.count; i++) {
+                const v = capsLedViews.objectAt(i);
+                if (v) v.reload();
+            }
+            for (let i = 0; i < numLedViews.count; i++) {
+                const v = numLedViews.objectAt(i);
+                if (v) v.reload();
+            }
+        }
+    }
 
     // ---- Live Hyprland Options Query (single batched IPC call) ----
     readonly property var _optionKeys: [
@@ -814,23 +995,55 @@ Singleton {
         return mods.join(" + ");
     }
 
-    function categorizeBind(dispatcher: string, arg: string, key: string): var {
-        const d = (dispatcher || "").toLowerCase();
-        const a = (arg || "").toLowerCase();
-        const k = (key || "").toLowerCase();
-        if (a.includes("ipc call") || a.includes("lock-session") || a.includes("restart-shell"))
-            return { cat: "Desktop Shell", desc: describeIpcBind(arg) };
-        if (k.includes("print") || a.includes("capture"))
-            return { cat: "Screenshots & Capture", desc: describeCaptureBind(arg) };
-        if (k.startsWith("xf86") || a.includes("wpctl") || a.includes("playerctl") || a.includes("brightnessctl"))
-            return { cat: "Media & Hardware", desc: describeMediaBind(arg, key) };
-        if (d.includes("workspace") || a.includes("workspace"))
-            return { cat: "Workspaces", desc: describeWsBind(dispatcher, arg) };
-        if (d.includes("layoutmsg") || a.includes("col") || a.includes("movewindow") || a.includes("focus"))
-            return { cat: "Windows & Layout", desc: describeWindowBind(dispatcher, arg) };
-        if (d === "exec")
-            return { cat: "Applications", desc: "Launch " + arg.split(" ")[0] };
-        return { cat: "Windows & Layout", desc: (dispatcher + " " + arg).trim() };
+    function normalizeDispatcher(dispatcher: string): string {
+        const raw = String(dispatcher || "").trim();
+        const m = raw.match(/^HL\.Dispatcher\(([^)]+)\)$/);
+        if (m) return m[1];
+        if (raw.startsWith("function:")) return "lua";
+        return raw;
+    }
+
+    function categorizeBind(rawDispatcher: string, rawArg: string, key: string, rawDesc: string): var {
+        const rawD = String(rawDispatcher || "").trim();
+        const isLuaBind = rawD.startsWith("HL.Dispatcher(") || rawD.startsWith("function:");
+        const disp = normalizeDispatcher(rawD);
+        const arg = isLuaBind ? "" : String(rawArg || "");
+        const d = disp.toLowerCase();
+        const a = arg.toLowerCase();
+        const k = String(key || "").toLowerCase();
+        const desc = String(rawDesc || "").trim();
+        const dl = desc.toLowerCase();
+
+        if (k.includes("print") || a.includes("capture") || dl.includes("screenshot") || dl.includes("capture"))
+            return { cat: "Screenshots & Capture", desc: desc || describeCaptureBind(arg) || disp };
+
+        if (a.includes("ipc call") || a.includes("lock-session") || a.includes("restart-shell")
+            || dl.includes("launcher") || dl.includes("clipboard") || dl.includes("notification")
+            || dl.includes("overview") || dl.includes("power menu") || dl.includes("quick settings")
+            || dl.includes("emoji") || dl.includes("color") || dl.includes("lock screen")
+            || dl.includes("restart shell") || dl.includes("exit hyprland"))
+            return { cat: "Desktop Shell", desc: desc || describeIpcBind(arg) || disp };
+
+        if (k.startsWith("xf86") || d === "send_shortcut" || a.includes("wpctl") || a.includes("playerctl")
+            || a.includes("brightnessctl") || dl.includes("volume") || dl.includes("mute")
+            || dl.includes("media") || dl.includes("track") || dl.includes("brightness")
+            || dl.includes("copilot"))
+            return { cat: "Media & Hardware", desc: desc || describeMediaBind(arg, key) || disp };
+
+        if (d.includes("workspace") || d === "toggle_special" || a.includes("workspace")
+            || /\bworkspace\b/.test(dl) || dl.includes("scratchpad"))
+            return { cat: "Workspaces", desc: desc || (isLuaBind ? disp : describeWsBind(disp, arg)) };
+
+        if ((d === "exec" && !isLuaBind)
+            || ((d === "exec_cmd" || d === "exec") && (dl.startsWith("open ") || dl.startsWith("launch "))))
+            return { cat: "Applications", desc: desc || (arg ? ("Launch " + arg.split(" ")[0]) : disp) };
+
+        if (d.includes("layout") || a.includes("col") || a.includes("movewindow") || a.includes("focus")
+            || d === "close" || d === "float" || d === "fullscreen" || d === "pseudo"
+            || d === "focus" || d === "move" || d === "drag" || d === "resize")
+            return { cat: "Windows & Layout", desc: desc || (isLuaBind ? disp : describeWindowBind(disp, arg)) };
+
+        return { cat: "Windows & Layout", desc: desc || (isLuaBind ? disp : (disp + " " + arg).trim()) };
     }
 
     function describeIpcBind(arg: string): string {
@@ -904,18 +1117,23 @@ Singleton {
                         if (!b.key || b.key.startsWith("switch:")) continue;
                         const modStr = root.modmaskToString(Number(b.modmask) || 0);
                         const combo = modStr ? (modStr + " + " + b.key) : b.key;
-                        const dedupeKey = combo + "|" + (b.dispatcher || "") + "|" + (b.arg || "");
+                        const rawDisp = String(b.dispatcher || "");
+                        const isLuaBind = rawDisp.startsWith("HL.Dispatcher(") || rawDisp.startsWith("function:");
+                        const disp = root.normalizeDispatcher(rawDisp);
+                        const cleanArg = isLuaBind ? "" : String(b.arg || "");
+                        const rawDesc = b.description ? String(b.description).trim() : "";
+                        const dedupeKey = combo + "|" + disp + "|" + (rawDesc || b.arg || "");
                         if (seen[dedupeKey]) continue;
                         seen[dedupeKey] = true;
-                        const meta = root.categorizeBind(b.dispatcher || "", b.arg || "", b.key || "");
-                        const desc = (b.description && String(b.description).trim() !== "") ? String(b.description).trim() : meta.desc;
+                        const meta = root.categorizeBind(rawDisp, b.arg || "", b.key || "", rawDesc);
+                        const desc = rawDesc !== "" ? rawDesc : meta.desc;
                         out.push({
                             combo: combo,
                             key: b.key,
                             category: meta.cat,
                             description: desc,
-                            dispatcher: b.dispatcher || "",
-                            arg: b.arg || ""
+                            dispatcher: disp,
+                            arg: cleanArg
                         });
                     }
                     root.keybinds = out;
@@ -931,5 +1149,6 @@ Singleton {
         refreshMonitors();
         refreshDevices();
         refreshLiveOptions();
+        ledDiscoverProc.running = true;
     }
 }
