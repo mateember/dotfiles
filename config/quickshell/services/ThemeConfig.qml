@@ -26,10 +26,69 @@ Singleton {
     property var userProfiles: []
 
     property int _revision: 0
+    property bool _migrated: false
     readonly property int revision: _revision
     readonly property var _settingKeys: Object.keys(defaultSettings())
 
+    // "Glass": the default look. Tinted translucent panels over Hyprland's layer blur,
+    // one hairline border, a single muted-blue accent and calm status colors.
     function defaultSettings(): var {
+        return Object.assign(cosmicDarkSettings(), {
+            accent: "#8FB0E6",
+            accentHover: "#7A9DD6",
+            accentPressed: "#4F6E9F",
+            fgOnAccent: "#0D1626",
+            autoAccentDerived: true,
+
+            bg: "#11131A",
+            primary: "#1A1D26",
+            secondary: "#232733",
+            text: "#E6E9F0",
+            textStrong: "#F4F6FA",
+            textDim: "#ADE6E9F0",
+            surfaceTint: "#FFFFFF",
+            surfaceStrength: 0.66,
+            borderColor: "#FFFFFF",
+            borderAlpha: 0.10,
+            componentBorder: "#8A90A0",
+            bgDivider: "#2A2E38",
+            primaryDivider: "#323642",
+
+            button: "#24FFFFFF",
+            buttonHover: "#33FFFFFF",
+            buttonPressed: "#1AFFFFFF",
+            iconButtonOn: "#C8CCD6",
+            iconButtonHover: "#17FFFFFF",
+            iconButtonPressed: "#24FFFFFF",
+
+            destructive: "#E89494",
+            success: "#8CCFA6",
+            warning: "#E6BE82",
+
+            widgetsOpacity: 0.64,
+            barOpacity: 0.50,
+            notificationsOpacity: 0.64,
+            osdOpacity: 0.64,
+            barBorderWidth: 1,
+            popupBorderWidth: 1,
+
+            radiusXs: 6,
+            radiusS: 12,
+            radiusM: 16,
+            radiusL: 24,
+            barRadius: 160,
+            barHeight: 38,
+            panelMargin: 6,
+            popupGap: 6,
+            popupWidth: 320,
+            workspaceCircle: 26,
+            barFontSize: 15,
+            barIconSize: 20
+        });
+    }
+
+    // The original COSMIC Dark look (former default), kept as a built-in preset.
+    function cosmicDarkSettings(): var {
         return {
             accent: "#FFAD00",
             accentHover: "#E09E14",
@@ -91,17 +150,25 @@ Singleton {
         };
     }
 
+    // Presets other than Glass are patches on the COSMIC Dark base they were designed against.
     function makePreset(patch): var {
-        return Object.assign(defaultSettings(), patch);
+        return Object.assign(cosmicDarkSettings(), patch);
     }
 
     readonly property var builtinProfiles: [
         {
             id: "default",
-            name: "Default",
-            description: "Original COSMIC Dark look",
+            name: "Glass",
+            description: "Translucent tinted panels with a muted blue accent",
             builtin: true,
             settings: defaultSettings()
+        },
+        {
+            id: "cosmic-dark",
+            name: "COSMIC Dark",
+            description: "Original COSMIC Dark look",
+            builtin: true,
+            settings: cosmicDarkSettings()
         },
         {
             id: "cosmic-light",
@@ -264,21 +331,30 @@ Singleton {
         const base = root.activeProfile?.settings;
         const cur = root.current;
         if (!base || !cur) return false;
+        return !root.sameSettings(cur, base);
+    }
+
+    function sameSettings(cur: var, base: var): bool {
         const keys = root._settingKeys;
         for (let i = 0; i < keys.length; i++) {
             const k = keys[i];
             const a = cur[k];
             const b = base[k];
             if (typeof a === "number" && typeof b === "number") {
-                if (Math.abs(a - b) > 0.001) return true;
+                if (Math.abs(a - b) > 0.001) return false;
             } else if (String(a) !== String(b)) {
-                return true;
+                return false;
             }
         }
-        return false;
+        return true;
     }
 
     readonly property var curatedAccents: [
+        { hex: "#8FB0E6", name: "Glass Blue" },
+        { hex: "#9CC7A4", name: "Sage" },
+        { hex: "#DDBB8A", name: "Sand" },
+        { hex: "#D9A0A8", name: "Clay" },
+        { hex: "#B4A7E0", name: "Lilac" },
         { hex: "#FFAD00", name: "COSMIC Amber" },
         { hex: "#38BDF8", name: "Sky" },
         { hex: "#34D399", name: "Mint" },
@@ -386,7 +462,7 @@ Singleton {
         return {
             accentHover: hslToHex(hsl.h, Math.max(0, hsl.s * 0.92), hoverL, 1.0, false),
             accentPressed: hslToHex(hsl.h, Math.min(1, hsl.s * 0.96), pressL, 1.0, false),
-            fgOnAccent: isLightHex(clean) ? "#000000" : "#FFFFFF"
+            fgOnAccent: isLightHex(clean) ? hslToHex(hsl.h, Math.min(hsl.s, 0.5), 0.10, 1.0, false) : "#FFFFFF"
         };
     }
 
@@ -602,29 +678,18 @@ Singleton {
             } else {
                 patch.primary = hslToHex(hsl.h, hsl.s, Math.min(0.32, hsl.l + 0.05), 1.0, false);
                 patch.secondary = hslToHex(hsl.h, hsl.s, Math.min(0.40, hsl.l + 0.10), 1.0, false);
-                patch.text = "#EEEEEE";
-                patch.textStrong = "#FFFFFF";
-                patch.textDim = "#A6FFFFFF";
-                patch.surfaceTint = "#FFFFFF";
-                patch.surfaceStrength = 1.0;
-                patch.borderColor = "#FFFFFF";
-                patch.borderAlpha = 0.20;
-                patch.componentBorder = "#BEBEBE";
-                patch.bgDivider = "#454545";
-                patch.primaryDivider = "#525252";
-                patch.button = "#409E9E9E";
-                patch.buttonHover = "#66636363";
-                patch.buttonPressed = "#9F2B2B2B";
-                patch.iconButtonOn = "#BEBEBE";
-                patch.iconButtonHover = "#33636363";
-                patch.iconButtonPressed = "#80161616";
+                const g = defaultSettings();
+                for (const k of ["text", "textStrong", "textDim", "surfaceTint", "surfaceStrength", "borderColor",
+                                 "borderAlpha", "componentBorder", "bgDivider", "primaryDivider", "button",
+                                 "buttonHover", "buttonPressed", "iconButtonOn", "iconButtonHover", "iconButtonPressed"])
+                    patch[k] = g[k];
             }
         }
         setSettings(patch, false);
     }
 
     function applyBaseTone(light: bool) {
-        const patch = light ? builtinProfiles[1].settings : defaultSettings();
+        const patch = light ? profileById("cosmic-light").settings : defaultSettings();
         // Keep current accent, opacity, layout & typography when switching only Dark/Light surface tone.
         setSettings({
             bg: patch.bg,
@@ -816,7 +881,7 @@ Singleton {
 
     function buildPayload(): var {
         return {
-            version: 1,
+            version: 2,
             activeProfileId: root.activeProfileId,
             current: sanitizeSettings(root.current),
             profiles: root.userProfiles.map(p => ({
@@ -874,7 +939,15 @@ Singleton {
             ? d.activeProfileId.trim() : "default";
         root.activeProfileId = profileById(wantedId) ? wantedId : "default";
 
-        if (d.current && typeof d.current === "object") {
+        const fileVersion = Number(d.version) || 1;
+        root._migrated = fileVersion < 2;
+        if (fileVersion < 2 && root.activeProfileId === "default") {
+            // v1 "default" meant COSMIC Dark. Untouched v1 defaults move to Glass;
+            // customized ones keep their values under the COSMIC Dark profile.
+            const legacy = sanitizeSettings(d.current);
+            root.activeProfileId = sameSettings(legacy, cosmicDarkSettings()) ? "default" : "cosmic-dark";
+            root.current = root.activeProfileId === "default" ? sanitizeSettings(defaultSettings()) : legacy;
+        } else if (d.current && typeof d.current === "object") {
             root.current = sanitizeSettings(d.current);
         } else {
             const active = profileById(root.activeProfileId);
@@ -896,6 +969,12 @@ Singleton {
         onLoaded: {
             root.applyLoadedData(store.json());
             root.ready = true;
+            if (root._migrated) {
+                // Persist the v2 format and let ThemeSync push the migrated look to Hyprland/GTK/Qt.
+                root._migrated = false;
+                root._revision++;
+                root.scheduleSave();
+            }
         }
         onLoadFailed: {
             root.loadedFromFile = false;
