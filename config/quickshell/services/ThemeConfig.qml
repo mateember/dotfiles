@@ -30,10 +30,11 @@ Singleton {
     readonly property int revision: _revision
     readonly property var _settingKeys: Object.keys(defaultSettings())
 
-    // "Glass": the default look. Neutral graphite translucent panels over Hyprland's layer
-    // blur, one hairline border, a single soft-blue accent and calm status colors.
+    // "Glass": the default look. Translucent graphite panels over Hyprland's layer blur that
+    // pick up a trace of the accent hue, one hairline border and calm status colors.
     function defaultSettings(): var {
-        return Object.assign(cosmicDarkSettings(), glassSurfaces(), {
+        return Object.assign(cosmicDarkSettings(), accentTintedSurfaces("#9DB3D6", false), {
+            tintSurfaces: true,
             accent: "#9DB3D6",
             accentHover: "#8BA2C7",
             accentPressed: "#5E7398",
@@ -47,7 +48,6 @@ Singleton {
             button: "#24FFFFFF",
             buttonHover: "#33FFFFFF",
             buttonPressed: "#1AFFFFFF",
-            iconButtonOn: "#CDCED3",
             iconButtonHover: "#17FFFFFF",
             iconButtonPressed: "#24FFFFFF",
 
@@ -77,7 +77,42 @@ Singleton {
         });
     }
 
-    // Glass surface colors: near-neutral graphite (a trace of cool tint), lighter than v2.
+    // Surfaces that keep the Glass lightness but carry a trace of the accent hue, so an amber
+    // accent gives warm panels and a green one gives mossy panels. Tint strength is normalized
+    // so muted accents still tint, and blues/violets are damped because they read stronger
+    // at low lightness.
+    readonly property var tintedSurfaceKeys: ["bg", "primary", "secondary", "bgDivider", "primaryDivider",
+                                               "componentBorder", "iconButtonOn"]
+
+    function accentTintedSurfaces(accentHex: string, light: bool): var {
+        const c = hexRgbComponents(normalizeHex(accentHex, "#9DB3D6", false));
+        const a = rgbToHsl(c.r, c.g, c.b);
+        const damp = (a.h >= 190 && a.h <= 265) ? 0.7 : 1.0;
+        const sat = 0.13 * damp * Math.min(1, a.s / 0.35);
+        const h = a.h;
+        if (light) {
+            return {
+                bg: hslToHex(h, sat * 1.4, 0.95, 1.0, false),
+                primary: hslToHex(h, sat * 1.2, 0.985, 1.0, false),
+                secondary: hslToHex(h, sat * 1.2, 0.905, 1.0, false),
+                bgDivider: hslToHex(h, sat, 0.84, 1.0, false),
+                primaryDivider: hslToHex(h, sat, 0.89, 1.0, false),
+                componentBorder: hslToHex(h, sat * 0.8, 0.46, 1.0, false),
+                iconButtonOn: hslToHex(h, sat, 0.34, 1.0, false)
+            };
+        }
+        return {
+            bg: hslToHex(h, sat, 0.145, 1.0, false),
+            primary: hslToHex(h, sat * 0.9, 0.18, 1.0, false),
+            secondary: hslToHex(h, sat * 0.85, 0.215, 1.0, false),
+            bgDivider: hslToHex(h, sat * 0.8, 0.245, 1.0, false),
+            primaryDivider: hslToHex(h, sat * 0.75, 0.275, 1.0, false),
+            componentBorder: hslToHex(h, sat * 0.6, 0.58, 1.0, false),
+            iconButtonOn: hslToHex(h, sat * 0.8, 0.82, 1.0, false)
+        };
+    }
+
+    // Neutral graphite Glass surfaces, used when accent tinting is off.
     function glassSurfaces(): var {
         return {
             bg: "#212227",
@@ -89,7 +124,8 @@ Singleton {
             surfaceStrength: 0.78,
             componentBorder: "#8E9099",
             bgDivider: "#3A3B41",
-            primaryDivider: "#42434A"
+            primaryDivider: "#42434A",
+            iconButtonOn: "#CDCED3"
         };
     }
 
@@ -101,6 +137,7 @@ Singleton {
             accentPressed: "#8A610B",
             fgOnAccent: "#000000",
             autoAccentDerived: true,
+            tintSurfaces: false,
 
             bg: "#1B1B1B",
             primary: "#272727",
@@ -165,7 +202,7 @@ Singleton {
         {
             id: "default",
             name: "Glass",
-            description: "Translucent tinted panels with a muted blue accent",
+            description: "Translucent panels tinted by a soft accent",
             builtin: true,
             settings: defaultSettings()
         },
@@ -494,6 +531,8 @@ Singleton {
             accentPressed: normalizeHex(s.accentPressed, d.accentPressed, false),
             fgOnAccent: normalizeHex(s.fgOnAccent, d.fgOnAccent, false),
             autoAccentDerived: s.autoAccentDerived !== undefined ? Boolean(s.autoAccentDerived) : d.autoAccentDerived,
+            // Missing means off: profiles saved before this option keep their own surfaces.
+            tintSurfaces: Boolean(s.tintSurfaces),
 
             bg: normalizeHex(s.bg, d.bg, false),
             primary: normalizeHex(s.primary, d.primary, false),
@@ -614,7 +653,14 @@ Singleton {
     // ---- Mutating Live Settings ----
 
     function setSettings(patch: var, _legacySync: bool) {
-        const next = sanitizeSettings(Object.assign({}, root.current, patch));
+        const merged = Object.assign({}, root.current, patch);
+        if (patch.tintSurfaces === undefined && root.tintedSurfaceKeys.some(k => patch[k] !== undefined)) {
+            // A hand-picked surface color wins over the derived tint.
+            merged.tintSurfaces = false;
+        } else if (merged.tintSurfaces) {
+            Object.assign(merged, accentTintedSurfaces(merged.accent, isLightHex(merged.bg)));
+        }
+        const next = sanitizeSettings(merged);
         root.current = next;
         root._revision++;
         root.applyToTheme();
@@ -631,6 +677,19 @@ Singleton {
             patch.fgOnAccent = derived.fgOnAccent;
         }
         setSettings(patch, false);
+    }
+
+    function setTintSurfaces(on: bool) {
+        if (on) {
+            setSettings({ tintSurfaces: true }, false);
+        } else if (isLightHex(root.current.bg)) {
+            const l = profileById("cosmic-light").settings;
+            const patch = { tintSurfaces: false };
+            for (const k of root.tintedSurfaceKeys) patch[k] = l[k];
+            setSettings(patch, false);
+        } else {
+            setSettings(Object.assign({ tintSurfaces: false }, glassSurfaces()), false);
+        }
     }
 
     function resetOpacities() {
@@ -695,9 +754,11 @@ Singleton {
     }
 
     function applyBaseTone(light: bool) {
-        const patch = light ? profileById("cosmic-light").settings : defaultSettings();
+        const patch = light ? profileById("cosmic-light").settings
+                            : Object.assign({}, defaultSettings(), glassSurfaces());
         // Keep current accent, opacity, layout & typography when switching only Dark/Light surface tone.
         setSettings({
+            tintSurfaces: root.current.tintSurfaces,
             bg: patch.bg,
             primary: patch.primary,
             secondary: patch.secondary,
@@ -887,7 +948,7 @@ Singleton {
 
     function buildPayload(): var {
         return {
-            version: 3,
+            version: 4,
             activeProfileId: root.activeProfileId,
             current: sanitizeSettings(root.current),
             profiles: root.userProfiles.map(p => ({
@@ -946,7 +1007,7 @@ Singleton {
         root.activeProfileId = profileById(wantedId) ? wantedId : "default";
 
         const fileVersion = Number(d.version) || 1;
-        root._migrated = fileVersion < 3;
+        root._migrated = fileVersion < 4;
         if (fileVersion < 2 && root.activeProfileId === "default") {
             // v1 "default" meant COSMIC Dark. Untouched v1 defaults move to Glass;
             // customized ones keep their values under the COSMIC Dark profile.
@@ -983,6 +1044,15 @@ Singleton {
             root.current = sanitizeSettings(patch);
         }
 
+        // v3 -> v4: Glass panels take a trace of the accent hue. Only untouched neutral surfaces
+        // switch over; hand-picked surface colors stay as they are.
+        if (fileVersion < 4 && root.activeProfileId === "default"
+                && String(root.current.bg).toUpperCase() === glassSurfaces().bg) {
+            const patch = Object.assign({}, root.current, { tintSurfaces: true },
+                                        accentTintedSurfaces(root.current.accent, false));
+            root.current = sanitizeSettings(patch);
+        }
+
         root.loadedFromFile = true;
         root._revision++;
         root.applyToTheme();
@@ -999,7 +1069,7 @@ Singleton {
             root.applyLoadedData(store.json());
             root.ready = true;
             if (root._migrated) {
-                // Persist the v2 format and let ThemeSync push the migrated look to Hyprland/GTK/Qt.
+                // Persist the current format and let ThemeSync push the migrated look to Hyprland/GTK/Qt.
                 root._migrated = false;
                 root._revision++;
                 root.scheduleSave();
