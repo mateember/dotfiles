@@ -111,7 +111,7 @@ PanelWindow {
 
     function moduleHasPopup(id: string): bool {
         return id !== "workspaces" && id !== "tray" && id !== "recorder"
-            && id !== "privacy" && id !== "quicksettings";
+            && id !== "quicksettings";
     }
 
     component BarSection: Repeater {
