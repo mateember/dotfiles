@@ -150,11 +150,13 @@ BarButton {
                                 const n = Audio.streamIconName(app.modelData);
                                 return n ? Quickshell.iconPath(n, true) : "";
                             }
-                            IconImage {
+                            Image {
                                 id: appIcon
                                 anchors.fill: parent
                                 visible: parent.iconPath !== "" && status === Image.Ready
                                 source: parent.iconPath
+                                sourceSize.width: 48
+                                sourceSize.height: 48
                                 asynchronous: true
                             }
                             Rectangle {

@@ -8,7 +8,7 @@ import qs
 import qs.components
 import qs.services
 
-// Notification pop-ups, top right under the bar on the focused monitor.
+// Notification pop-ups, top center under the bar on the focused monitor.
 // Features: smooth fade-in/out, countdown progress bar (pauses on hover/drag/reply),
 // horizontal drag/swipe-to-dismiss (touch + mouse), and inline reply keyboard focus.
 PanelWindow {
@@ -21,12 +21,10 @@ PanelWindow {
     property int activeReplyCount: 0
 
     anchors.top: true
-    anchors.right: true
     margins.top: Theme.panelMargin + Theme.barHeight + Theme.popupGap
-    margins.right: Theme.panelMargin
     exclusionMode: ExclusionMode.Ignore
     exclusiveZone: 0
-    implicitWidth: 380
+    implicitWidth: 420
     // Keep the layer surface at fixed max height so dismissing one toast while others
     // stay does not shrink zwlr_layer_surface_v1 (ghost/blur flash on Hyprland).
     implicitHeight: Math.max(120, (screen?.height ?? 900) - margins.top - Theme.spaceL)
@@ -44,7 +42,7 @@ PanelWindow {
         x: 0
         y: 0
         width: root.width
-        spacing: Theme.spaceXs
+        spacing: 8
 
         Repeater {
             model: Notifs.toasts

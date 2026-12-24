@@ -326,6 +326,15 @@ if app_name.lower().strip() in trusted_senders:
         return Qt.formatTime(t, "HH:mm");
     }
 
+    // The application's own icon (ignores the notification image), for group headers.
+    function appIconSource(n): string {
+        const i = n?.appIcon || n?.desktopEntry || "";
+        if (i === "") return "";
+        if (i.startsWith("/")) return "file://" + i;
+        if (i.startsWith("file://") || i.startsWith("image://")) return i;
+        return Quickshell.iconPath(i, true);
+    }
+
     function iconSource(n): string {
         // Never load notification images over the network (see Media.artUrl).
         if (n.image && !/^https?:\/\//i.test(n.image)) return n.image;
