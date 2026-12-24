@@ -8,10 +8,11 @@ import qs
 import qs.components
 import qs.services
 
-// Niri-style vertical workspace Overview (SUPER+Tab / SUPER+W / 4-finger swipe / `qs ipc call overview toggle`).
-// Workspaces are stacked vertically with live window columns arranged horizontally inside each strip.
-// On multi-monitor setups, all active monitors are shown side-by-side so windows can be dragged and
-// dropped freely between workspaces and across monitors.
+// Workspace Overview (SUPER+Tab / SUPER+W / 4-finger swipe / `qs ipc call overview toggle`).
+// Top: one row of workspace thumbnails per monitor (thumbnails follow the output's aspect ratio).
+// Middle: the selected workspace's windows as live previews, in their column order.
+// Bottom: a filter field. Drag a window onto a thumbnail to move it there, or within the stage
+// to reorder columns, stack or swap windows. Click a thumbnail to show it, click it again to go there.
 Scope {
     id: root
 
@@ -279,6 +280,9 @@ Scope {
                     out.push({
                         monId: m.id,
                         name: m.name,
+                        label: m.name.startsWith("eDP") ? "Built-in display" : (ipcModel || m.name),
+                        mx: Number(m.x ?? m.lastIpcObject?.x ?? 0),
+                        my: Number(m.y ?? m.lastIpcObject?.y ?? 0),
                         icon: monitorIconFor(m.name),
                         subtitle: subtitle,
                         focused: Boolean(m.focused) || (monitor !== null && m.id === monitor.id),
@@ -353,21 +357,27 @@ Scope {
                 Hypr.switchToMonitor(monName);
             }
 
+            // Keep the selected thumbnail scrolled into view in its monitor row.
             function ensureSelectedVisible() {
-                const mi = win.selectedMonIdx;
-                if (mi < 0 || mi >= monitorRepeater.count) return;
-                const monCol = monitorRepeater.itemAt(mi);
-                if (!monCol) return;
-                if (monitorFlickable.contentWidth > monitorFlickable.width) {
-                    const leftX = monCol.x;
-                    const rightX = monCol.x + monCol.width;
-                    if (leftX < monitorFlickable.contentX)
-                        monitorFlickable.contentX = Math.max(0, leftX);
-                    else if (rightX > monitorFlickable.contentX + monitorFlickable.width)
-                        monitorFlickable.contentX = Math.min(monitorFlickable.contentWidth - monitorFlickable.width, rightX - monitorFlickable.width);
+                const row = monRowRepeater.itemAt(win.selectedMonIdx);
+                if (!row || !row.thumbFlick) return;
+                const f = row.thumbFlick;
+                const t = row.thumbRepeaterItem.itemAt(win.selectedWsRowIdx);
+                if (!t || f.contentWidth <= f.width) return;
+                if (t.x < f.contentX) f.contentX = Math.max(0, t.x);
+                else if (t.x + t.width > f.contentX + f.width) f.contentX = Math.min(f.contentWidth - f.width, t.x + t.width - f.width);
+            }
+
+            // Click on a thumbnail: show it on the stage; click the shown one again to switch to it.
+            function pickWorkspace(monModel, ws) {
+                if (win.selectedMonId === monModel.monId && win.selectedWsId === ws.wsId && win.selectedIsNew === ws.isNew) {
+                    win.switchToWorkspace(ws.wsId, monModel.name, ws.isNew);
+                    return;
                 }
-                if (monCol.wsListItem)
-                    monCol.wsListItem.positionViewAtIndex(win.selectedWsRowIdx, ListView.Contain);
+                win.selectedMonId = monModel.monId;
+                win.selectedWsId = ws.wsId;
+                win.selectedIsNew = ws.isNew;
+                win.selectedWinIdx = 0;
             }
 
             function moveMonitorSelection(delta: int) {
@@ -538,67 +548,36 @@ Scope {
 
             function updateDropTarget() {
                 if (!win.isDragging) { win.clearDropTarget(); return; }
+                const wsList = null;
 
-                const pFlick = slideContainer.mapToItem(monitorFlickable, win.dragX, win.dragY);
-                if (pFlick.x < 0 || pFlick.x > monitorFlickable.width || pFlick.y < 0 || pFlick.y > monitorFlickable.height) {
-                    win.clearDropTarget();
-                    return;
-                }
-
-                let targetMonCol = null;
-                for (let mi = 0; mi < monitorRepeater.count; mi++) {
-                    const col = monitorRepeater.itemAt(mi);
-                    if (!col) continue;
-                    const pMon = slideContainer.mapToItem(col, win.dragX, win.dragY);
-                    if (pMon.x >= 0 && pMon.x <= col.width && pMon.y >= 0 && pMon.y <= col.height) {
-                        targetMonCol = col;
-                        break;
-                    }
-                }
-                if (!targetMonCol) {
-                    win.clearDropTarget();
-                    return;
-                }
-
-                // Dropping on a monitor's header targets that monitor's active workspace.
-                if (win.hasMultiMonitor && targetMonCol.headerItem && targetMonCol.headerItem.visible) {
-                    const pHdr = slideContainer.mapToItem(targetMonCol.headerItem, win.dragX, win.dragY);
-                    if (pHdr.x >= 0 && pHdr.x <= targetMonCol.headerItem.width && pHdr.y >= 0 && pHdr.y <= targetMonCol.headerItem.height) {
+                // 1) Workspace thumbnails: move the window to that workspace (and monitor).
+                for (let mi = 0; mi < monRowRepeater.count; mi++) {
+                    const row = monRowRepeater.itemAt(mi);
+                    if (!row || !row.thumbRepeaterItem) continue;
+                    for (let ti = 0; ti < row.thumbRepeaterItem.count; ti++) {
+                        const th = row.thumbRepeaterItem.itemAt(ti);
+                        if (!th) continue;
+                        const p = slideContainer.mapToItem(th, win.dragX, win.dragY);
+                        if (p.x < 0 || p.x > th.width || p.y < 0 || p.y > th.height) continue;
                         win.clearDropTarget();
-                        if (targetMonCol.activeWsId > 0 && (targetMonCol.monId !== win.dragSrcMonId || targetMonCol.activeWsId !== win.dragSrcWsId)) {
-                            win.dropMode = "monitor";
-                            win.dropMonId = targetMonCol.monId;
-                            win.dropMonName = targetMonCol.monName;
-                            win.dropWsId = targetMonCol.activeWsId;
-                            win.dropIsNew = false;
+                        const ws = th.modelData;
+                        if (ws.isNew || ws.wsId !== win.dragSrcWsId || row.modelData.monId !== win.dragSrcMonId) {
+                            win.dropMode = "workspace";
+                            win.dropMonId = row.modelData.monId;
+                            win.dropMonName = row.modelData.name;
+                            win.dropWsId = ws.wsId;
+                            win.dropIsNew = ws.isNew;
                         }
                         return;
                     }
                 }
 
-                const wsList = targetMonCol.wsListItem;
-                if (!wsList) {
+                // 2) The stage (selected workspace): column insert, stack reorder or swap.
+                const rowItem = wsRowItem;
+                const targetMonCol = monColItem;
+                const pStage = slideContainer.mapToItem(rowItem, win.dragX, win.dragY);
+                if (!rowItem.monModel || pStage.x < 0 || pStage.x > rowItem.width || pStage.y < 0 || pStage.y > rowItem.height) {
                     win.clearDropTarget();
-                    return;
-                }
-
-                const pWs = slideContainer.mapToItem(wsList, win.dragX, win.dragY);
-                if (pWs.x < 0 || pWs.x > wsList.width || pWs.y < 0 || pWs.y > wsList.height) {
-                    win.clearDropTarget();
-                    return;
-                }
-
-                const pWsContent = slideContainer.mapToItem(wsList.contentItem, win.dragX, win.dragY);
-                const rowItem = wsList.itemAt(pWsContent.x, pWsContent.y);
-                if (!rowItem || !rowItem.wsCardItem) {
-                    win.clearDropTarget();
-                    win.hoveredWsList = wsList;
-                    return;
-                }
-                const pCard = slideContainer.mapToItem(rowItem.wsCardItem, win.dragX, win.dragY);
-                if (pCard.x < 0 || pCard.x > rowItem.wsCardItem.width || pCard.y < 0 || pCard.y > rowItem.wsCardItem.height) {
-                    win.clearDropTarget();
-                    win.hoveredWsList = wsList;
                     return;
                 }
 
@@ -835,45 +814,17 @@ Scope {
                 repeat: true
                 running: win.isDragging
                 onTriggered: {
-                    let moved = false;
-                    if (monitorFlickable.contentWidth > monitorFlickable.width) {
-                        const pFlick = slideContainer.mapToItem(monitorFlickable, win.dragX, win.dragY);
-                        const maxMonX = monitorFlickable.contentWidth - monitorFlickable.width;
-                        if (pFlick.y >= 0 && pFlick.y <= monitorFlickable.height) {
-                            if (pFlick.x >= 0 && pFlick.x < 48 && monitorFlickable.contentX > 0) {
-                                monitorFlickable.contentX = Math.max(0, monitorFlickable.contentX - Math.max(4, Math.round((48 - pFlick.x) * 0.28)));
-                                moved = true;
-                            } else if (pFlick.x > monitorFlickable.width - 48 && pFlick.x <= monitorFlickable.width && monitorFlickable.contentX < maxMonX) {
-                                monitorFlickable.contentX = Math.min(maxMonX, monitorFlickable.contentX + Math.max(4, Math.round((pFlick.x - (monitorFlickable.width - 48)) * 0.28)));
-                                moved = true;
-                            }
-                        }
-                    }
-                    const wsList = win.hoveredWsList;
-                    if (wsList && wsList.contentHeight > wsList.height) {
-                        const pWs = slideContainer.mapToItem(wsList, win.dragX, win.dragY);
-                        if (pWs.x >= 0 && pWs.x <= wsList.width) {
-                            const maxY = wsList.contentHeight - wsList.height;
-                            if (pWs.y >= 0 && pWs.y < 54 && wsList.contentY > 0) {
-                                wsList.contentY = Math.max(0, wsList.contentY - Math.max(3, Math.round((54 - pWs.y) * 0.25)));
-                                moved = true;
-                            } else if (pWs.y > wsList.height - 54 && pWs.y <= wsList.height && wsList.contentY < maxY) {
-                                wsList.contentY = Math.min(maxY, wsList.contentY + Math.max(3, Math.round((pWs.y - (wsList.height - 54)) * 0.25)));
-                                moved = true;
-                            }
-                        }
-                    }
                     const strip = win.hoveredColStrip;
-                    if (strip && strip.contentWidth > strip.width) {
-                        const pStrip = slideContainer.mapToItem(strip, win.dragX, win.dragY);
-                        const maxX = strip.contentWidth - strip.width;
-                        if (pStrip.x >= 0 && pStrip.x < 48 && strip.contentX > 0) {
-                            strip.contentX = Math.max(0, strip.contentX - Math.max(3, Math.round((48 - pStrip.x) * 0.25)));
-                            moved = true;
-                        } else if (pStrip.x > strip.width - 48 && pStrip.x <= strip.width && strip.contentX < maxX) {
-                            strip.contentX = Math.min(maxX, strip.contentX + Math.max(3, Math.round((pStrip.x - (strip.width - 48)) * 0.25)));
-                            moved = true;
-                        }
+                    if (!strip || strip.contentWidth <= strip.width) return;
+                    const pStrip = slideContainer.mapToItem(strip, win.dragX, win.dragY);
+                    const maxX = strip.contentWidth - strip.width;
+                    let moved = false;
+                    if (pStrip.x >= 0 && pStrip.x < 48 && strip.contentX > 0) {
+                        strip.contentX = Math.max(0, strip.contentX - Math.max(3, Math.round((48 - pStrip.x) * 0.25)));
+                        moved = true;
+                    } else if (pStrip.x > strip.width - 48 && pStrip.x <= strip.width && strip.contentX < maxX) {
+                        strip.contentX = Math.min(maxX, strip.contentX + Math.max(3, Math.round((pStrip.x - (strip.width - 48)) * 0.25)));
+                        moved = true;
                     }
                     if (moved) win.updateDropTarget();
                 }
@@ -944,739 +895,670 @@ Scope {
                     Scale {
                         origin.x: slideContainer.width / 2
                         origin.y: slideContainer.height / 2
-                        xScale: 0.94 + 0.06 * root.animProgress
-                        yScale: 0.94 + 0.06 * root.animProgress
+                        xScale: 0.96 + 0.04 * root.animProgress
+                        yScale: 0.96 + 0.04 * root.animProgress
                     },
                     Translate {
-                        y: (1.0 - root.animProgress) * 160
+                        y: (1.0 - root.animProgress) * 120
                     }
                 ]
 
+                // ---- monitor rows: label column + workspace thumbnails ----
                 ColumnLayout {
-                    anchors.fill: parent
-                    anchors.topMargin: Theme.barHeight + Theme.spaceM
-                    anchors.bottomMargin: Theme.spaceL
-                    anchors.leftMargin: win.hasMultiMonitor ? Theme.spaceM : Theme.spaceXl
-                    anchors.rightMargin: win.hasMultiMonitor ? Theme.spaceM : Theme.spaceXl
-                    spacing: win.hasMultiMonitor ? Theme.spaceS : Theme.spaceM
+                    id: monRows
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                    anchors.topMargin: 26
+                    width: Math.min(implicitWidth, parent.width - 48)
+                    spacing: 8
+                    visible: win.monitorModels.length > 0
 
-                    // Search pill
-                    Rectangle {
-                        Layout.alignment: Qt.AlignHCenter
-                        Layout.preferredWidth: Math.min(540, parent.width)
-                        implicitHeight: 42
-                        radius: 21
-                        color: Theme.overviewBg
-                        border.width: searchInput.activeFocus ? 2 : 1
-                        border.color: searchInput.activeFocus ? Theme.accent : Theme.panelBorder
+                    Repeater {
+                        id: monRowRepeater
+                        model: win.monitorModels
 
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.spaceS
-                            anchors.rightMargin: Theme.spaceS
-                            spacing: Theme.spaceXs
+                        delegate: RowLayout {
+                            id: monRow
+                            required property var modelData
+                            required property int index
+                            readonly property real aspect: modelData.logicalW / Math.max(1, modelData.logicalH)
+                            readonly property int miniH: 80
+                            readonly property int miniW: Math.round(miniH * aspect)
+                            readonly property string wallUrl: Wallpapers.urlForScreen(modelData.name)
+                            readonly property alias thumbFlick: thumbFlick
+                            readonly property alias thumbRepeaterItem: thumbRepeater
+                            Layout.fillWidth: true
+                            spacing: 16
 
-                            Icon { icon: "search"; size: 20; color: Theme.textDim }
-
-                            TextInput {
-                                id: searchInput
-                                Layout.fillWidth: true
-                                color: Theme.text
-                                font.family: Theme.fontFamily
-                                font.pixelSize: Theme.fontSize
-                                selectionColor: Theme.accent
-                                selectedTextColor: Theme.accentText
-                                clip: true
-                                onTextChanged: {
-                                    win.query = text;
-                                    win.selectedWinIdx = 0;
-                                }
-
-                                Keys.onPressed: event => {
-                                    if (event.key === Qt.Key_Escape) {
-                                        if (win.isDragging) win.clearDragState();
-                                        else win.close();
-                                        event.accepted = true;
-                                    } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                                        win.activateCurrentSelection();
-                                        event.accepted = true;
-                                    } else if (event.key === Qt.Key_Down || event.key === Qt.Key_PageDown) {
-                                        win.moveWorkspaceSelection(1);
-                                        event.accepted = true;
-                                    } else if (event.key === Qt.Key_Up || event.key === Qt.Key_PageUp) {
-                                        win.moveWorkspaceSelection(-1);
-                                        event.accepted = true;
-                                    } else if ((event.modifiers & (Qt.AltModifier | Qt.ControlModifier)) && event.key === Qt.Key_Right) {
-                                        win.moveMonitorSelection(1);
-                                        event.accepted = true;
-                                    } else if ((event.modifiers & (Qt.AltModifier | Qt.ControlModifier)) && event.key === Qt.Key_Left) {
-                                        win.moveMonitorSelection(-1);
-                                        event.accepted = true;
-                                    } else if (event.key === Qt.Key_Right || event.key === Qt.Key_Tab) {
-                                        win.moveWindowSelection(1);
-                                        event.accepted = true;
-                                    } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Backtab) {
-                                        win.moveWindowSelection(-1);
-                                        event.accepted = true;
-                                    }
-                                }
-
+                            // Label column
+                            ColumnLayout {
+                                Layout.preferredWidth: 140
+                                Layout.alignment: Qt.AlignVCenter
+                                spacing: 2
                                 StyledText {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    visible: !searchInput.text
-                                    text: win.hasMultiMonitor
-                                        ? "Search across monitors (Drag across monitors/ws, ↑/↓ ws, Alt+←/→ mon)..."
-                                        : "Search windows (Drag to move/reorder, Enter switch, ↑/↓ ws, ←/→ win)..."
-                                    color: Theme.textDim
-                                    elide: Text.ElideRight
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignRight
+                                    text: monRow.modelData.label
+                                    font.pixelSize: 14
+                                    font.weight: Font.Medium
+                                    color: monRow.modelData.focused ? Theme.accentInk : Theme.text
+                                    elide: Text.ElideLeft
+                                }
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignRight
+                                    visible: monRow.modelData.label !== monRow.modelData.name
+                                    text: monRow.modelData.name
+                                    font.pixelSize: 12
+                                    color: Theme.textFaint
                                 }
                             }
 
-                            IconButton {
-                                visible: searchInput.text !== ""
-                                icon: "close"
-                                implicitWidth: 26
-                                implicitHeight: 26
-                                iconSize: 16
-                                onClicked: searchInput.text = ""
-                            }
-                        }
-                    }
+                            Flickable {
+                                id: thumbFlick
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: thumbRow.implicitWidth
+                                Layout.preferredHeight: thumbRow.implicitHeight
+                                contentWidth: thumbRow.implicitWidth
+                                contentHeight: height
+                                clip: true
+                                boundsBehavior: Flickable.StopAtBounds
+                                flickableDirection: Flickable.HorizontalFlick
 
-                    // Empty search state
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        visible: win.monitorModels.length === 0
+                                Row {
+                                    id: thumbRow
+                                    spacing: 10
 
-                        ColumnLayout {
-                            anchors.centerIn: parent
-                            spacing: Theme.spaceS
+                                    Repeater {
+                                        id: thumbRepeater
+                                        model: monRow.modelData.workspaces
 
-                            Icon {
-                                Layout.alignment: Qt.AlignHCenter
-                                icon: "search_off"
-                                size: 48
-                                color: Theme.textDim
-                            }
-                            StyledText {
-                                Layout.alignment: Qt.AlignHCenter
-                                text: "No windows matching \"" + win.query + "\""
-                                font.pixelSize: Theme.fontSizeLarge
-                                color: Theme.textDim
-                            }
-                        }
-                    }
+                                        delegate: Rectangle {
+                                            id: thumb
+                                            required property var modelData
+                                            required property int index
+                                            readonly property bool isNew: modelData.isNew
+                                            readonly property bool isShown: win.selectedMonId === monRow.modelData.monId
+                                                && win.selectedWsId === modelData.wsId && win.selectedIsNew === modelData.isNew
+                                            readonly property bool isMonActive: !isNew && monRow.modelData.activeWsId === modelData.wsId
+                                            readonly property bool isDrop: win.isDragging && win.dropMode === "workspace"
+                                                && win.dropMonId === monRow.modelData.monId
+                                                && win.dropWsId === modelData.wsId && win.dropIsNew === modelData.isNew
 
-                    // Monitor columns (single centered column on 1 monitor; side-by-side columns on 2+ monitors)
-                    Flickable {
-                        id: monitorFlickable
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        visible: win.monitorModels.length > 0
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        contentWidth: Math.max(width, monitorRow.implicitWidth)
-                        contentHeight: height
-
-                        readonly property int monCount: Math.max(1, win.monitorModels.length)
-                        readonly property int colGap: monCount > 1 ? (width < 1500 ? Theme.spaceS : Theme.spaceM) : 0
-                        readonly property real minColW: 480
-                        readonly property real colWidth: monCount === 1
-                            ? width
-                            : Math.max(minColW, Math.floor((width - (monCount - 1) * colGap) / monCount))
-
-                        Row {
-                            id: monitorRow
-                            height: monitorFlickable.height
-                            spacing: monitorFlickable.colGap
-
-                            Repeater {
-                                id: monitorRepeater
-                                model: win.monitorModels
-
-                                delegate: Item {
-                                    id: monColItem
-                                    required property var modelData
-                                    required property int index
-
-                                    width: monitorFlickable.colWidth
-                                    height: monitorRow.height
-
-                                    readonly property int monId: modelData.monId
-                                    readonly property string monName: modelData.name
-                                    readonly property int activeWsId: modelData.activeWsId
-                                    readonly property real logicalW: modelData.logicalW
-                                    readonly property real logicalH: modelData.logicalH
-                                    readonly property bool isSelectedMonitor: win.selectedMonId === monId
-                                    readonly property bool isDropTargetHeader: win.isDragging && win.dropMode === "monitor" && win.dropMonId === monId
-
-                                    readonly property alias headerItem: monHeader
-                                    readonly property alias wsListItem: wsList
-
-                                    ColumnLayout {
-                                        anchors.fill: parent
-                                        spacing: Theme.spaceS
-
-                                        // Monitor header pill (shown when 2+ monitors are active; doubles as a drop target)
-                                        Rectangle {
-                                            id: monHeader
-                                            visible: win.hasMultiMonitor
-                                            Layout.fillWidth: true
-                                            implicitHeight: 42
-                                            radius: Theme.radiusM
-                                            color: monColItem.isDropTargetHeader ? Qt.tint(Theme.overviewBg, Theme.alpha(Theme.accent, 0.22))
-                                                 : (monHeaderHover.containsMouse && !win.isDragging ? Qt.tint(Theme.overviewBg, Theme.componentHover)
-                                                 : (monColItem.isSelectedMonitor ? Qt.tint(Theme.overviewBg, Theme.alpha(Theme.accent, 0.08)) : Theme.overviewBg))
-                                            border.width: monColItem.isDropTargetHeader ? 2 : 1
-                                            border.color: monColItem.isDropTargetHeader ? Theme.accent
-                                                        : (monColItem.isSelectedMonitor ? Theme.alpha(Theme.accent, 0.55)
-                                                        : (monColItem.modelData.focused ? Theme.alpha(Theme.accent, 0.35) : Theme.panelBorder))
-
+                                            width: monRow.miniW + 8
+                                            height: monRow.miniH + 8 + 20
+                                            radius: 12
+                                            color: isDrop ? Theme.accentSoftHover
+                                                 : isShown ? Theme.accentSoft
+                                                 : isMonActive ? Theme.component
+                                                 : thumbMouse.containsMouse ? Theme.alpha(Theme.text, 0.05)
+                                                 : "transparent"
+                                            border.width: isShown || isDrop ? 2 : 1
+                                            border.color: isShown || isDrop ? Theme.accent
+                                                        : isMonActive ? Theme.alpha(Theme.text, 0.10)
+                                                        : "transparent"
                                             Behavior on color { ColorAnimation { duration: Theme.animFast } }
-                                            Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
 
-                                            MouseArea {
-                                                id: monHeaderHover
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
-                                                onEntered: {
-                                                    if (!win.isDragging && win.selectedMonId !== monColItem.monId) {
-                                                        win.selectedMonId = monColItem.monId;
-                                                        if (monColItem.modelData.workspaces.length > 0) {
-                                                            win.selectedWsId = monColItem.modelData.workspaces[0].wsId;
-                                                            win.selectedIsNew = monColItem.modelData.workspaces[0].isNew;
-                                                            win.selectedWinIdx = 0;
+                                            ClippingRectangle {
+                                                id: mini
+                                                x: 4
+                                                y: 4
+                                                width: monRow.miniW
+                                                height: monRow.miniH
+                                                radius: 8
+                                                color: thumb.isNew ? Theme.alpha(Theme.text, 0.03) : Theme.bg
+
+                                                Image {
+                                                    anchors.fill: parent
+                                                    visible: !thumb.isNew && monRow.wallUrl !== ""
+                                                    source: visible ? monRow.wallUrl : ""
+                                                    fillMode: Image.PreserveAspectCrop
+                                                    asynchronous: true
+                                                    sourceSize.width: 320
+                                                    sourceSize.height: 200
+                                                    opacity: 0.85
+                                                }
+
+                                                // Window outlines at their real positions.
+                                                Repeater {
+                                                    model: thumb.isNew ? [] : thumb.modelData.flatWindows
+                                                    delegate: Rectangle {
+                                                        required property var modelData
+                                                        readonly property var ipc: modelData?.lastIpcObject ?? null
+                                                        readonly property real k: monRow.miniH / Math.max(1, monRow.modelData.logicalH)
+                                                        readonly property real wx: ipc?.at ? (Number(ipc.at[0]) - monRow.modelData.mx) : 0
+                                                        readonly property real wy: ipc?.at ? (Number(ipc.at[1]) - monRow.modelData.my) : 0
+                                                        x: Math.round(wx * k)
+                                                        y: Math.round(wy * k)
+                                                        width: Math.max(6, Math.round((ipc?.size ? Number(ipc.size[0]) : monRow.modelData.logicalW / 2) * k))
+                                                        height: Math.max(6, Math.round((ipc?.size ? Number(ipc.size[1]) : monRow.modelData.logicalH) * k))
+                                                        radius: 3
+                                                        color: Theme.alpha(Theme.mix(Theme.bg, Theme.primary, 0.5), 0.92)
+                                                        border.width: 1
+                                                        border.color: Theme.alpha(Theme.text, 0.12)
+                                                        readonly property string iconSrc: win.iconFor(modelData)
+                                                        Image {
+                                                            anchors.centerIn: parent
+                                                            visible: parent.iconSrc !== "" && parent.width > 22 && parent.height > 22
+                                                            source: visible ? parent.iconSrc : ""
+                                                            width: 16
+                                                            height: 16
+                                                            sourceSize.width: 32
+                                                            sourceSize.height: 32
+                                                            asynchronous: true
                                                         }
                                                     }
                                                 }
-                                                onClicked: if (!win.isDragging) win.switchToMonitor(monColItem.monName)
+
+                                                // Dashed outline + plus for the "New" tile.
+                                                Canvas {
+                                                    anchors.fill: parent
+                                                    visible: thumb.isNew
+                                                    onPaint: {
+                                                        const ctx = getContext("2d");
+                                                        ctx.reset();
+                                                        ctx.strokeStyle = Qt.rgba(1, 1, 1, 0.22);
+                                                        ctx.lineWidth = 1;
+                                                        ctx.setLineDash([4, 3]);
+                                                        const r = 8, w = width - 1, h = height - 1;
+                                                        ctx.beginPath();
+                                                        ctx.roundedRect(0.5, 0.5, w, h, r, r);
+                                                        ctx.stroke();
+                                                    }
+                                                }
+                                                Icon {
+                                                    anchors.centerIn: parent
+                                                    visible: thumb.isNew
+                                                    icon: "add"
+                                                    size: 22
+                                                    color: thumb.isDrop ? Theme.accentInk : Theme.textFaint
+                                                }
                                             }
 
                                             RowLayout {
-                                                anchors.fill: parent
-                                                anchors.leftMargin: Theme.spaceS
-                                                anchors.rightMargin: Theme.spaceS
-                                                spacing: Theme.spaceXs
-
-                                                Icon {
-                                                    icon: monColItem.modelData.icon
-                                                    size: 18
-                                                    color: (monColItem.isDropTargetHeader || monColItem.modelData.focused) ? Theme.accent : Theme.textDim
-                                                }
-
+                                                anchors.left: parent.left
+                                                anchors.right: parent.right
+                                                anchors.bottom: parent.bottom
+                                                anchors.leftMargin: 7
+                                                anchors.rightMargin: 7
+                                                anchors.bottomMargin: 2
+                                                height: 18
                                                 StyledText {
-                                                    visible: !monColItem.isDropTargetHeader
-                                                    text: monColItem.monName
-                                                    font.pixelSize: Theme.fontSize
-                                                    font.weight: Font.DemiBold
-                                                    color: Theme.textStrong
+                                                    text: thumb.isNew ? "New" : String(thumb.modelData.wsId)
+                                                    font.pixelSize: 12
+                                                    font.weight: thumb.isShown ? Font.Medium : Font.Normal
+                                                    font.features: { "tnum": 1 }
+                                                    color: thumb.isShown ? Theme.text : thumb.isNew ? Theme.textFaint : Theme.textDim
                                                 }
-
-                                                StyledText {
-                                                    visible: !monColItem.isDropTargetHeader && monColItem.modelData.subtitle !== ""
-                                                    Layout.fillWidth: true
-                                                    text: monColItem.modelData.subtitle
-                                                    font.pixelSize: Theme.fontSizeSmall
-                                                    color: Theme.textDim
-                                                    elide: Text.ElideRight
-                                                }
-
-                                                Item {
-                                                    visible: !monColItem.isDropTargetHeader && monColItem.modelData.subtitle === ""
-                                                    Layout.fillWidth: true
-                                                }
-
-                                                StyledText {
-                                                    visible: monColItem.isDropTargetHeader
-                                                    Layout.fillWidth: true
-                                                    text: "Drop to move to " + monColItem.monName + " (WS " + monColItem.activeWsId + ")"
-                                                    font.pixelSize: Theme.fontSizeSmall
-                                                    font.weight: Font.DemiBold
-                                                    color: Theme.accent
-                                                    elide: Text.ElideRight
-                                                }
-
-                                                Rectangle {
-                                                    visible: monColItem.modelData.focused && !monColItem.isDropTargetHeader
-                                                    implicitWidth: focusedLbl.implicitWidth + 14
-                                                    implicitHeight: 20
-                                                    radius: 10
-                                                    color: Theme.alpha(Theme.accent, 0.18)
-                                                    border.width: 1
-                                                    border.color: Theme.alpha(Theme.accent, 0.5)
-
-                                                    StyledText {
-                                                        id: focusedLbl
-                                                        anchors.centerIn: parent
-                                                        text: "Focused"
-                                                        font.pixelSize: Theme.fontSizeSmall - 2
-                                                        font.weight: Font.DemiBold
-                                                        color: Theme.accent
-                                                    }
-                                                }
-
-                                                StyledText {
-                                                    visible: !monColItem.isDropTargetHeader
-                                                    text: monColItem.modelData.wsCount + " ws · " + monColItem.modelData.totalWins + (monColItem.modelData.totalWins === 1 ? " win" : " wins")
-                                                    font.pixelSize: Theme.fontSizeSmall - 1
-                                                    color: Theme.textDim
-                                                }
+                                                Item { Layout.fillWidth: true }
                                             }
-                                        }
 
-                                        // Vertical stack of workspace strips for this monitor
-                                        ListView {
-                                            id: wsList
-                                            Layout.fillWidth: true
-                                            Layout.fillHeight: true
-                                            orientation: ListView.Vertical
-                                            spacing: win.hasMultiMonitor ? Theme.spaceS : Theme.spaceM
-                                            clip: true
-                                            cacheBuffer: 6000
-                                            boundsBehavior: Flickable.StopAtBounds
-                                            model: monColItem.modelData.workspaces
-
-                                            readonly property int rowHeight: win.hasMultiMonitor
-                                                ? Math.max(176, Math.min(256, Math.floor((height - 2 * Theme.spaceS) / 2.65)))
-                                                : Math.max(196, Math.min(280, Math.floor((height - 2 * Theme.spaceM) / 2.55)))
-
-                                            delegate: Item {
-                                                id: wsRowItem
-                                                required property var modelData
-                                                required property int index
-
-                                                width: wsList.width
-                                                height: wsRowItem.modelData.isNew && win.query.trim() === ""
-                                                    ? Math.min(win.hasMultiMonitor ? 92 : 116, wsList.rowHeight)
-                                                    : wsList.rowHeight
-                                                ListView.delayRemove: win.isDragging && win.dragSrcMonId === monColItem.monId && win.dragSrcWsId === wsRowItem.wsId
-
-                                                readonly property int wsId: modelData.wsId
-                                                readonly property bool isNew: modelData.isNew
-                                                readonly property bool isFocusedHypr: !isNew && (Hyprland.focusedWorkspace?.id ?? 0) === wsId
-                                                readonly property bool isMonActive: !isNew && monColItem.activeWsId === wsId
-                                                readonly property bool isSelected: win.selectedMonId === monColItem.monId && win.selectedWsId === wsId && win.selectedIsNew === isNew
-                                                readonly property bool isDropTargetRow: win.isDragging
-                                                    && win.dropMode !== "monitor"
-                                                    && win.dropMonId === monColItem.monId
-                                                    && win.dropWsId === wsId
-                                                    && win.dropIsNew === isNew
-
-                                                readonly property alias wsCardItem: wsCard
-                                                readonly property alias colStripItem: colStrip
-                                                readonly property alias colRowItem: colRow
-                                                readonly property alias colRepeaterItem: colRepeater
-
-                                                Rectangle {
-                                                    id: wsCard
-                                                    width: win.hasMultiMonitor ? parent.width : Math.min(parent.width, 1360)
-                                                    height: parent.height
-                                                    anchors.horizontalCenter: parent.horizontalCenter
-                                                    radius: win.hasMultiMonitor ? Theme.radiusM + 4 : Theme.radiusL
-                                                    color: (wsRowItem.isDropTargetRow && win.dropMode === "workspace") ? Qt.tint(Theme.overviewBg, Theme.alpha(Theme.accent, 0.18))
-                                                         : (wsRowItem.isDropTargetRow ? Qt.tint(Theme.overviewBg, Theme.alpha(Theme.accent, 0.14))
-                                                         : (wsRowItem.isSelected ? Qt.tint(Theme.overviewBg, Theme.alpha(Theme.accent, 0.12))
-                                                         : (wsRowItem.isFocusedHypr ? Qt.tint(Theme.overviewBg, Theme.alpha(Theme.accent, 0.06))
-                                                         : (wsRowItem.isMonActive ? Qt.tint(Theme.overviewBg, Theme.alpha(Theme.accent, 0.04))
-                                                         : (wsBgHover.containsMouse ? Qt.tint(Theme.overviewBg, Theme.componentHover) : Theme.overviewBg)))))
-                                                    border.width: (wsRowItem.isDropTargetRow || wsRowItem.isSelected) ? 2 : 1
-                                                    border.color: (wsRowItem.isDropTargetRow || wsRowItem.isSelected) ? Theme.accent
-                                                                : (wsRowItem.isFocusedHypr ? Theme.alpha(Theme.accent, 0.48)
-                                                                : (wsRowItem.isMonActive ? Theme.alpha(Theme.accent, 0.30) : Theme.panelBorder))
-
-                                                    Behavior on color { ColorAnimation { duration: Theme.animFast } }
-                                                    Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
-
-                                                    MouseArea {
-                                                        id: wsBgHover
-                                                        anchors.fill: parent
-                                                        hoverEnabled: true
-                                                        cursorShape: Qt.PointingHandCursor
-                                                        onEntered: {
-                                                            if (!win.isDragging) {
-                                                                win.selectedMonId = monColItem.monId;
-                                                                win.selectedWsId = wsRowItem.wsId;
-                                                                win.selectedIsNew = wsRowItem.isNew;
-                                                            }
-                                                        }
-                                                        onClicked: if (!win.isDragging) win.switchToWorkspace(wsRowItem.wsId, monColItem.monName, wsRowItem.isNew)
-                                                    }
-
-                                                    RowLayout {
-                                                        anchors.fill: parent
-                                                        anchors.margins: win.hasMultiMonitor ? Theme.spaceXs : Theme.spaceS
-                                                        spacing: win.hasMultiMonitor ? Theme.spaceXs : Theme.spaceS
-
-                                                        // Left workspace badge rail
-                                                        ColumnLayout {
-                                                            Layout.preferredWidth: win.hasMultiMonitor ? 44 : 52
-                                                            Layout.alignment: Qt.AlignVCenter
-                                                            spacing: 6
-
-                                                            Rectangle {
-                                                                Layout.alignment: Qt.AlignHCenter
-                                                                width: 30
-                                                                height: 30
-                                                                radius: 15
-                                                                color: wsRowItem.isFocusedHypr ? Theme.accent
-                                                                     : (wsRowItem.isMonActive ? Theme.alpha(Theme.accent, 0.22)
-                                                                     : (wsRowItem.isSelected ? Theme.primaryComponent : Theme.component))
-                                                                border.width: (wsRowItem.isSelected || wsRowItem.isMonActive) && !wsRowItem.isFocusedHypr ? 1 : 0
-                                                                border.color: Theme.accent
-
-                                                                Icon {
-                                                                    anchors.centerIn: parent
-                                                                    visible: wsRowItem.isNew
-                                                                    icon: "add"
-                                                                    size: 18
-                                                                    color: Theme.accent
-                                                                }
-                                                                StyledText {
-                                                                    anchors.centerIn: parent
-                                                                    visible: !wsRowItem.isNew
-                                                                    text: String(wsRowItem.wsId)
-                                                                    font.pixelSize: Theme.fontSizeSmall
-                                                                    font.weight: Font.Bold
-                                                                    color: wsRowItem.isFocusedHypr ? Theme.accentText
-                                                                         : (wsRowItem.isMonActive ? Theme.accent : Theme.text)
-                                                                }
-                                                            }
-
-                                                            StyledText {
-                                                                Layout.alignment: Qt.AlignHCenter
-                                                                text: wsRowItem.isNew ? "New" : (wsRowItem.modelData.flatWindows.length + (wsRowItem.modelData.flatWindows.length === 1 ? " win" : " wins"))
-                                                                font.pixelSize: Theme.fontSizeSmall - 1
-                                                                color: Theme.textDim
-                                                            }
-                                                        }
-
-                                                        // Vertical separator
-                                                        Rectangle {
-                                                            Layout.fillHeight: true
-                                                            Layout.topMargin: 4
-                                                            Layout.bottomMargin: 4
-                                                            width: 1
-                                                            color: Theme.panelBorder
-                                                        }
-
-                                                        // Horizontal scrolling strip of window columns
-                                                        Flickable {
-                                                            id: colStrip
-                                                            Layout.fillWidth: true
-                                                            Layout.fillHeight: true
-                                                            clip: true
-                                                            boundsBehavior: Flickable.StopAtBounds
-                                                            contentWidth: Math.max(width, colRow.implicitWidth)
-                                                            contentHeight: height
-
-                                                            readonly property int basePreviewW: Math.max(
-                                                                win.hasMultiMonitor ? 170 : 200,
-                                                                Math.round(height * (monColItem.logicalW / Math.max(1, monColItem.logicalH)))
-                                                            )
-
-                                                            // Empty workspace / New workspace state
-                                                            RowLayout {
-                                                                anchors.centerIn: parent
-                                                                width: Math.min(implicitWidth, colStrip.width - 16)
-                                                                visible: wsRowItem.modelData.columns.length === 0
-                                                                spacing: Theme.spaceXs
-
-                                                                Icon {
-                                                                    icon: wsRowItem.isNew ? "add_circle" : "desktop_windows"
-                                                                    size: 22
-                                                                    color: (wsRowItem.isNew || (wsRowItem.isDropTargetRow && win.dropMode === "workspace")) ? Theme.accent : Theme.textDim
-                                                                }
-                                                                StyledText {
-                                                                    Layout.fillWidth: true
-                                                                    elide: Text.ElideRight
-                                                                    text: (wsRowItem.isDropTargetRow && win.dropMode === "workspace")
-                                                                        ? ((win.hasMultiMonitor && win.dragSrcMonId !== monColItem.monId)
-                                                                            ? ("Drop to move to " + monColItem.monName + " · WS " + wsRowItem.wsId)
-                                                                            : ("Drop to move to workspace " + wsRowItem.wsId))
-                                                                        : (wsRowItem.isNew
-                                                                            ? (win.hasMultiMonitor
-                                                                                ? ("New workspace " + wsRowItem.wsId + " on " + monColItem.monName)
-                                                                                : ("New workspace " + wsRowItem.wsId + " — click, drop, or press Enter"))
-                                                                            : (win.hasMultiMonitor
-                                                                                ? "Empty workspace — click or drop"
-                                                                                : "Empty workspace — click, drop, or press Enter"))
-                                                                    color: (wsRowItem.isDropTargetRow && win.dropMode === "workspace") ? Theme.accent : Theme.textDim
-                                                                }
-                                                            }
-
-                                                            Row {
-                                                                id: colRow
-                                                                x: implicitWidth < colStrip.width ? Math.round((colStrip.width - implicitWidth) / 2) : 0
-                                                                height: colStrip.height
-                                                                spacing: win.hasMultiMonitor ? Theme.spaceXs : Theme.spaceS
-                                                                visible: wsRowItem.modelData.columns.length > 0
-
-                                                                Repeater {
-                                                                    id: colRepeater
-                                                                    model: wsRowItem.modelData.columns
-
-                                                                    delegate: Item {
-                                                                        id: colItem
-                                                                        required property var modelData
-                                                                        readonly property int minColW: win.hasMultiMonitor ? 150 : 180
-                                                                        readonly property int maxColW: win.hasMultiMonitor
-                                                                            ? Math.max(180, Math.min(440, Math.floor(colStrip.width - 12)))
-                                                                            : 480
-                                                                        width: Math.max(minColW, Math.min(maxColW, Math.round(colStrip.basePreviewW * modelData.colWidthRatio)))
-                                                                        height: colStrip.height
-
-                                                                        readonly property alias winRepeaterItem: winRepeater
-
-                                                                        ColumnLayout {
-                                                                            anchors.fill: parent
-                                                                            spacing: Theme.spaceXxs
-
-                                                                            Repeater {
-                                                                                id: winRepeater
-                                                                                model: colItem.modelData.windows
-
-                                                                                delegate: Rectangle {
-                                                                                    id: winCard
-                                                                                    required property var modelData
-                                                                                    readonly property var toplevel: modelData.toplevel
-                                                                                    readonly property int flatIndex: modelData.flatIndex
-                                                                                    readonly property bool isWinSelected: !win.isDragging && wsRowItem.isSelected && flatIndex === win.selectedWinIdx
-                                                                                    readonly property string iconSource: win.iconFor(toplevel)
-                                                                                    readonly property string addr: toplevel?.address || toplevel?.lastIpcObject?.address || ""
-                                                                                    readonly property bool isDraggedCard: win.isDragging && win.dragSrcAddr === addr
-                                                                                    readonly property bool isSwapTarget: win.isDragging && win.dropMode === "swap" && win.dropSwapAddr === addr
-                                                                                    readonly property bool controlsVisible: !win.isDragging && (isWinSelected || winHover.containsMouse)
-
-                                                                                    readonly property var monWsList: monColItem.modelData.workspaces
-                                                                                    readonly property var prevWsEntry: wsRowItem.index > 0 ? monWsList[wsRowItem.index - 1] : null
-                                                                                    readonly property var nextWsEntry: (wsRowItem.index + 1 < monWsList.length) ? monWsList[wsRowItem.index + 1] : null
-
-                                                                                    Layout.fillWidth: true
-                                                                                    Layout.fillHeight: true
-                                                                                    radius: Theme.radiusM
-                                                                                    opacity: isDraggedCard ? 0.32 : 1.0
-                                                                                    color: isSwapTarget ? Theme.alpha(Theme.accent, 0.18)
-                                                                                         : (isWinSelected ? Theme.alpha(Theme.secondary, 0.94) : Theme.alpha(Theme.bg, 0.92))
-                                                                                    border.width: (isSwapTarget || isWinSelected) ? 2 : 1
-                                                                                    border.color: (isSwapTarget || isWinSelected) ? Theme.accent
-                                                                                                : (winHover.containsMouse && !win.isDragging ? Theme.alpha(Theme.text, 0.42) : Theme.panelBorder)
-
-                                                                                    Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
-                                                                                    Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
-
-                                                                                    onIsWinSelectedChanged: {
-                                                                                        if (isWinSelected && colStrip.contentWidth > colStrip.width) {
-                                                                                            const p = winCard.mapToItem(colStrip.contentItem, 0, 0);
-                                                                                            if (p.x < colStrip.contentX)
-                                                                                                colStrip.contentX = Math.max(0, p.x);
-                                                                                            else if (p.x + winCard.width > colStrip.contentX + colStrip.width)
-                                                                                                colStrip.contentX = Math.min(colStrip.contentWidth - colStrip.width, p.x + winCard.width - colStrip.width);
-                                                                                        }
-                                                                                    }
-
-                                                                                    MouseArea {
-                                                                                        id: winHover
-                                                                                        anchors.fill: parent
-                                                                                        hoverEnabled: true
-                                                                                        preventStealing: true
-                                                                                        cursorShape: win.isDragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
-                                                                                        onEntered: {
-                                                                                            if (!win.isDragging) {
-                                                                                                win.selectedMonId = monColItem.monId;
-                                                                                                win.selectedWsId = wsRowItem.wsId;
-                                                                                                win.selectedIsNew = wsRowItem.isNew;
-                                                                                                win.selectedWinIdx = winCard.flatIndex;
-                                                                                            }
-                                                                                        }
-                                                                                        onPressed: mouse => {
-                                                                                            const p = winHover.mapToItem(slideContainer, mouse.x, mouse.y);
-                                                                                            win.startPendingDrag(
-                                                                                                winCard.toplevel,
-                                                                                                winCard.addr,
-                                                                                                monColItem.monId,
-                                                                                                monColItem.monName,
-                                                                                                wsRowItem.wsId,
-                                                                                                colItem.modelData.realColIdx,
-                                                                                                winCard.modelData.realStackIdx,
-                                                                                                colItem.modelData.totalWindows,
-                                                                                                colItem.modelData.floating,
-                                                                                                winCard.toplevel?.title || win.appNameFor(winCard.toplevel),
-                                                                                                winCard.iconSource,
-                                                                                                p.x, p.y,
-                                                                                                winCard.width, winCard.height,
-                                                                                                mouse.x, mouse.y
-                                                                                            );
-                                                                                        }
-                                                                                        onPositionChanged: mouse => {
-                                                                                            if (pressed) {
-                                                                                                const p = winHover.mapToItem(slideContainer, mouse.x, mouse.y);
-                                                                                                win.updateDragPosition(p.x, p.y);
-                                                                                            }
-                                                                                        }
-                                                                                        onReleased: mouse => {
-                                                                                            if (win.isDragging) {
-                                                                                                win.commitDragDrop();
-                                                                                            } else {
-                                                                                                win.clearDragState();
-                                                                                                win.activateToplevel(winCard.toplevel);
-                                                                                            }
-                                                                                        }
-                                                                                        onCanceled: win.clearDragState()
-                                                                                    }
-
-                                                                                    ColumnLayout {
-                                                                                        anchors.fill: parent
-                                                                                        anchors.margins: 6
-                                                                                        spacing: 4
-
-                                                                                        ClippingRectangle {
-                                                                                            Layout.fillWidth: true
-                                                                                            Layout.fillHeight: true
-                                                                                            radius: Theme.radiusS
-                                                                                            color: Theme.bg
-
-                                                                                            ScreencopyView {
-                                                                                                id: preview
-                                                                                                anchors.fill: parent
-                                                                                                captureSource: winCard.toplevel?.wayland ?? null
-                                                                                                live: true
-                                                                                                paintCursor: false
-                                                                                            }
-
-                                                                                            Icon {
-                                                                                                anchors.centerIn: parent
-                                                                                                visible: !preview.hasContent
-                                                                                                icon: "web_asset"
-                                                                                                size: 36
-                                                                                                color: Theme.textDim
-                                                                                            }
-                                                                                        }
-
-                                                                                        // Compact window footer
-                                                                                        RowLayout {
-                                                                                            Layout.fillWidth: true
-                                                                                            implicitHeight: 24
-                                                                                            spacing: 6
-
-                                                                                            Image {
-                                                                                                visible: winCard.iconSource !== ""
-                                                                                                source: winCard.iconSource
-                                                                                                Layout.preferredWidth: 16
-                                                                                                Layout.preferredHeight: 16
-                                                                                                sourceSize.width: 32
-                                                                                                sourceSize.height: 32
-                                                                                                asynchronous: true
-                                                                                            }
-
-                                                                                            Icon {
-                                                                                                visible: winCard.iconSource === ""
-                                                                                                icon: "web_asset"
-                                                                                                size: 16
-                                                                                                color: Theme.accent
-                                                                                            }
-
-                                                                                            StyledText {
-                                                                                                Layout.fillWidth: true
-                                                                                                text: winCard.toplevel?.title || win.appNameFor(winCard.toplevel)
-                                                                                                font.pixelSize: Theme.fontSizeSmall
-                                                                                                font.weight: winCard.isWinSelected ? Font.DemiBold : Font.Normal
-                                                                                                elide: Text.ElideRight
-                                                                                            }
-
-                                                                                            IconButton {
-                                                                                                visible: winCard.controlsVisible
-                                                                                                icon: "keyboard_arrow_up"
-                                                                                                implicitWidth: 22
-                                                                                                implicitHeight: 22
-                                                                                                iconSize: 15
-                                                                                                enabled: winCard.prevWsEntry !== null && !winCard.prevWsEntry.isNew
-                                                                                                onClicked: {
-                                                                                                    if (winCard.addr && winCard.prevWsEntry && !winCard.prevWsEntry.isNew) {
-                                                                                                        Hypr.placeWindowInOverview(winCard.addr, wsRowItem.wsId, winCard.prevWsEntry.wsId, -1, "", monColItem.monName, false);
-                                                                                                    }
-                                                                                                }
-                                                                                            }
-
-                                                                                            IconButton {
-                                                                                                visible: winCard.controlsVisible
-                                                                                                icon: "keyboard_arrow_down"
-                                                                                                implicitWidth: 22
-                                                                                                implicitHeight: 22
-                                                                                                iconSize: 15
-                                                                                                enabled: winCard.nextWsEntry !== null || win.query.trim() !== ""
-                                                                                                onClicked: {
-                                                                                                    if (!winCard.addr) return;
-                                                                                                    if (winCard.nextWsEntry) {
-                                                                                                        Hypr.placeWindowInOverview(winCard.addr, wsRowItem.wsId, winCard.nextWsEntry.wsId, -1, "", monColItem.monName, winCard.nextWsEntry.isNew);
-                                                                                                    } else {
-                                                                                                        Hypr.placeWindowInOverview(winCard.addr, wsRowItem.wsId, win.nextNewWsId, -1, "", monColItem.monName, true);
-                                                                                                    }
-                                                                                                }
-                                                                                            }
-
-                                                                                            IconButton {
-                                                                                                visible: winCard.controlsVisible
-                                                                                                icon: "close"
-                                                                                                implicitWidth: 22
-                                                                                                implicitHeight: 22
-                                                                                                iconSize: 15
-                                                                                                onClicked: {
-                                                                                                    if (winCard.toplevel?.wayland) winCard.toplevel.wayland.close();
-                                                                                                    else if (winCard.addr) Hypr.closeWindow(winCard.addr);
-                                                                                                    searchInput.forceActiveFocus();
-                                                                                                }
-                                                                                            }
-                                                                                        }
-                                                                                    }
-                                                                                }
-                                                                            }
-                                                                        }
-
-                                                                        // Horizontal insertion bar when dragging inside a stacked column.
-                                                                        Rectangle {
-                                                                            visible: win.isDragging
-                                                                                     && win.dropMode === "stack"
-                                                                                     && win.dropMonId === monColItem.monId
-                                                                                     && win.dropWsId === wsRowItem.wsId
-                                                                                     && win.dropTargetCol === colItem.modelData.realColIdx
-                                                                            z: 10
-                                                                            x: 4
-                                                                            y: Math.max(0, Math.min(colItem.height - height, win.dropBarY - height / 2))
-                                                                            width: colItem.width - 8
-                                                                            height: 4
-                                                                            radius: 2
-                                                                            color: Theme.accent
-                                                                        }
-                                                                    }
-                                                                }
-                                                            }
-
-                                                            // Vertical insertion bar between columns (visible across workspaces & monitors too).
-                                                            Rectangle {
-                                                                visible: win.isDragging
-                                                                         && win.dropMode === "column"
-                                                                         && win.dropMonId === monColItem.monId
-                                                                         && win.dropWsId === wsRowItem.wsId
-                                                                z: 10
-                                                                x: Math.max(0, Math.min(colStrip.contentWidth - width, colRow.x + win.dropBarX - width / 2))
-                                                                y: 6
-                                                                width: 4
-                                                                height: colStrip.height - 12
-                                                                radius: 2
-                                                                color: Theme.accent
-                                                            }
-                                                        }
-                                                    }
-                                                }
+                                            MouseArea {
+                                                id: thumbMouse
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: if (!win.isDragging) win.pickWorkspace(monRow.modelData, thumb.modelData)
+                                                onDoubleClicked: if (!win.isDragging) win.switchToWorkspace(thumb.modelData.wsId, monRow.modelData.name, thumb.modelData.isNew)
                                             }
                                         }
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+
+                // Empty search state
+                ColumnLayout {
+                    anchors.centerIn: parent
+                    visible: win.monitorModels.length === 0
+                    spacing: Theme.spaceS
+                    Icon {
+                        Layout.alignment: Qt.AlignHCenter
+                        icon: "search_off"
+                        size: 40
+                        color: Theme.textFaint
+                    }
+                    StyledText {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: "No windows matching \"" + win.query + "\""
+                        font.pixelSize: 15
+                        color: Theme.textDim
+                    }
+                }
+
+                // ---- stage: the selected workspace's windows ----
+                Item {
+                    id: wsRowItem
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: monRows.bottom
+                    anchors.bottom: searchPill.top
+                    anchors.leftMargin: 80
+                    anchors.rightMargin: 80
+                    anchors.topMargin: 36
+                    anchors.bottomMargin: 40
+                    visible: win.monitorModels.length > 0
+
+                    readonly property var emptyWs: ({ wsId: -1, isNew: true, columns: [], flatWindows: [] })
+                    readonly property var monModel: win.monitorModels[win.selectedMonIdx] ?? null
+                    readonly property var modelData: monModel ? (monModel.workspaces[win.selectedWsRowIdx] ?? emptyWs) : emptyWs
+                    readonly property int index: win.selectedWsRowIdx
+                    readonly property int wsId: modelData.wsId
+                    readonly property bool isNew: modelData.isNew
+                    readonly property bool isSelected: true
+                    readonly property bool isDropTargetRow: win.isDragging && win.dropMode !== ""
+                        && win.dropMonId === monColItem.monId && win.dropWsId === wsId && win.dropIsNew === isNew
+                    readonly property alias colStripItem: colStrip
+                    readonly property alias colRowItem: colRow
+                    readonly property alias colRepeaterItem: colRepeater
+
+                    // Same shape as a monitor entry, for the column/stack/swap drop logic.
+                    QtObject {
+                        id: monColItem
+                        readonly property var modelData: wsRowItem.monModel ?? ({ workspaces: [] })
+                        readonly property int monId: wsRowItem.monModel?.monId ?? -1
+                        readonly property string monName: wsRowItem.monModel?.name ?? ""
+                        readonly property real logicalW: wsRowItem.monModel?.logicalW ?? 1440
+                        readonly property real logicalH: wsRowItem.monModel?.logicalH ?? 900
+                    }
+
+                    // Empty or new workspace
+                    ColumnLayout {
+                        anchors.centerIn: parent
+                        visible: wsRowItem.modelData.columns.length === 0
+                        spacing: 8
+                        Icon {
+                            Layout.alignment: Qt.AlignHCenter
+                            icon: wsRowItem.isNew ? "add_circle" : "desktop_windows"
+                            size: 32
+                            color: wsRowItem.isDropTargetRow ? Theme.accentInk : Theme.textFaint
+                        }
+                        StyledText {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: wsRowItem.isNew ? "New workspace " + wsRowItem.wsId : "Workspace " + wsRowItem.wsId + " is empty"
+                            font.pixelSize: 15
+                            color: Theme.textDim
+                        }
+                        StyledText {
+                            Layout.alignment: Qt.AlignHCenter
+                            text: "Press Enter or click its thumbnail again to go there"
+                            font.pixelSize: 13
+                            color: Theme.textFaint
+                        }
+                    }
+
+                    // Horizontal strip of window columns
+                    Flickable {
+                        id: colStrip
+                        anchors.fill: parent
+                        clip: false
+                        boundsBehavior: Flickable.StopAtBounds
+                        contentWidth: Math.max(width, colRow.implicitWidth)
+                        contentHeight: height
+                        interactive: contentWidth > width
+
+                        readonly property int footerH: 40
+                        readonly property int cardH: height - footerH
+                        readonly property int basePreviewW: Math.max(240, Math.round(cardH * (monColItem.logicalW / Math.max(1, monColItem.logicalH))))
+
+                        Row {
+                            id: colRow
+                            x: implicitWidth < colStrip.width ? Math.round((colStrip.width - implicitWidth) / 2) : 0
+                            height: colStrip.height
+                            spacing: 32
+                            visible: wsRowItem.modelData.columns.length > 0
+
+                            Repeater {
+                                id: colRepeater
+                                model: wsRowItem.modelData.columns
+
+                                delegate: Item {
+                                    id: colItem
+                                    required property var modelData
+                                    readonly property int minColW: 200
+                                    readonly property int maxColW: Math.max(260, Math.floor(colStrip.width * 0.72))
+                                    width: Math.max(minColW, Math.min(maxColW, Math.round(colStrip.basePreviewW * modelData.colWidthRatio)))
+                                    height: colStrip.height
+
+                                    readonly property alias winRepeaterItem: winRepeater
+
+                                    ColumnLayout {
+                                        anchors.fill: parent
+                                        spacing: 12
+
+                                        Repeater {
+                                            id: winRepeater
+                                            model: colItem.modelData.windows
+
+                                            delegate: Item {
+                                                id: winCard
+                                                required property var modelData
+                                                readonly property var toplevel: modelData.toplevel
+                                                readonly property int flatIndex: modelData.flatIndex
+                                                readonly property bool isWinSelected: !win.isDragging && wsRowItem.isSelected && flatIndex === win.selectedWinIdx
+                                                readonly property string iconSource: win.iconFor(toplevel)
+                                                readonly property string addr: toplevel?.address || toplevel?.lastIpcObject?.address || ""
+                                                readonly property bool isDraggedCard: win.isDragging && win.dragSrcAddr === addr
+                                                readonly property bool isSwapTarget: win.isDragging && win.dropMode === "swap" && win.dropSwapAddr === addr
+                                                readonly property bool controlsVisible: !win.isDragging && (isWinSelected || winHover.containsMouse)
+
+                                                readonly property var monWsList: monColItem.modelData.workspaces
+                                                readonly property var prevWsEntry: wsRowItem.index > 0 ? monWsList[wsRowItem.index - 1] : null
+                                                readonly property var nextWsEntry: (wsRowItem.index + 1 < monWsList.length) ? monWsList[wsRowItem.index + 1] : null
+
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                opacity: isDraggedCard ? 0.32 : 1.0
+                                                Behavior on opacity { NumberAnimation { duration: Theme.animFast } }
+
+                                                onIsWinSelectedChanged: {
+                                                    if (isWinSelected && colStrip.contentWidth > colStrip.width) {
+                                                        const p = winCard.mapToItem(colStrip.contentItem, 0, 0);
+                                                        if (p.x < colStrip.contentX)
+                                                            colStrip.contentX = Math.max(0, p.x);
+                                                        else if (p.x + winCard.width > colStrip.contentX + colStrip.width)
+                                                            colStrip.contentX = Math.min(colStrip.contentWidth - colStrip.width, p.x + winCard.width - colStrip.width);
+                                                    }
+                                                }
+
+                                                // Selection / swap outline, 4px outside the preview.
+                                                Rectangle {
+                                                    anchors.fill: frame
+                                                    anchors.margins: -6
+                                                    radius: 20
+                                                    color: winCard.isSwapTarget ? Theme.accentSoft : "transparent"
+                                                    border.width: 2
+                                                    border.color: Theme.accent
+                                                    visible: winCard.isWinSelected || winCard.isSwapTarget
+                                                }
+
+                                                ClippingRectangle {
+                                                    id: frame
+                                                    anchors.left: parent.left
+                                                    anchors.right: parent.right
+                                                    anchors.top: parent.top
+                                                    anchors.bottom: footer.top
+                                                    anchors.bottomMargin: 10
+                                                    radius: 14
+                                                    color: Theme.alpha(Theme.bg, 0.92)
+                                                    border.width: 1
+                                                    border.color: winHover.containsMouse && !win.isDragging ? Theme.alpha(Theme.text, 0.24) : Theme.alpha(Theme.text, 0.12)
+
+                                                    ScreencopyView {
+                                                        id: preview
+                                                        anchors.fill: parent
+                                                        captureSource: winCard.toplevel?.wayland ?? null
+                                                        live: true
+                                                        paintCursor: false
+                                                    }
+
+                                                    Icon {
+                                                        anchors.centerIn: parent
+                                                        visible: !preview.hasContent
+                                                        icon: "web_asset"
+                                                        size: 36
+                                                        color: Theme.textFaint
+                                                    }
+                                                }
+
+                                                MouseArea {
+                                                    id: winHover
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    preventStealing: true
+                                                    cursorShape: win.isDragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                                                    onEntered: {
+                                                        if (!win.isDragging) win.selectedWinIdx = winCard.flatIndex;
+                                                    }
+                                                    onPressed: mouse => {
+                                                        const p = winHover.mapToItem(slideContainer, mouse.x, mouse.y);
+                                                        win.startPendingDrag(
+                                                            winCard.toplevel,
+                                                            winCard.addr,
+                                                            monColItem.monId,
+                                                            monColItem.monName,
+                                                            wsRowItem.wsId,
+                                                            colItem.modelData.realColIdx,
+                                                            winCard.modelData.realStackIdx,
+                                                            colItem.modelData.totalWindows,
+                                                            colItem.modelData.floating,
+                                                            winCard.toplevel?.title || win.appNameFor(winCard.toplevel),
+                                                            winCard.iconSource,
+                                                            p.x, p.y,
+                                                            frame.width, frame.height,
+                                                            mouse.x, mouse.y
+                                                        );
+                                                    }
+                                                    onPositionChanged: mouse => {
+                                                        if (pressed) {
+                                                            const p = winHover.mapToItem(slideContainer, mouse.x, mouse.y);
+                                                            win.updateDragPosition(p.x, p.y);
+                                                        }
+                                                    }
+                                                    onReleased: mouse => {
+                                                        if (win.isDragging) {
+                                                            win.commitDragDrop();
+                                                        } else {
+                                                            win.clearDragState();
+                                                            win.activateToplevel(winCard.toplevel);
+                                                        }
+                                                    }
+                                                    onCanceled: win.clearDragState()
+                                                }
+
+                                                // Hover controls: move to previous / next workspace, close.
+                                                Row {
+                                                    anchors.top: frame.top
+                                                    anchors.right: frame.right
+                                                    anchors.margins: 10
+                                                    spacing: 6
+                                                    visible: winCard.controlsVisible
+
+                                                    Repeater {
+                                                        model: [
+                                                            { icon: "keyboard_arrow_left", tip: "Move to previous workspace", act: "prev" },
+                                                            { icon: "keyboard_arrow_right", tip: "Move to next workspace", act: "next" },
+                                                            { icon: "close", tip: "Close window", act: "close" }
+                                                        ]
+                                                        delegate: Rectangle {
+                                                            required property var modelData
+                                                            readonly property bool usable: modelData.act === "prev" ? (winCard.prevWsEntry !== null && !winCard.prevWsEntry.isNew) : true
+                                                            width: 30
+                                                            height: 30
+                                                            radius: 15
+                                                            opacity: usable ? 1 : 0.4
+                                                            color: ctlMouse.containsMouse && usable ? Qt.rgba(0, 0, 0, 0.75) : Qt.rgba(0, 0, 0, 0.55)
+                                                            Icon {
+                                                                anchors.centerIn: parent
+                                                                icon: parent.modelData.icon
+                                                                size: 17
+                                                                color: "#FFFFFF"
+                                                            }
+                                                            MouseArea {
+                                                                id: ctlMouse
+                                                                anchors.fill: parent
+                                                                hoverEnabled: true
+                                                                enabled: parent.usable
+                                                                cursorShape: Qt.PointingHandCursor
+                                                                onClicked: {
+                                                                    const a = parent.modelData.act;
+                                                                    if (!winCard.addr && a !== "close") return;
+                                                                    if (a === "prev") {
+                                                                        Hypr.placeWindowInOverview(winCard.addr, wsRowItem.wsId, winCard.prevWsEntry.wsId, -1, "", monColItem.monName, false);
+                                                                    } else if (a === "next") {
+                                                                        if (winCard.nextWsEntry)
+                                                                            Hypr.placeWindowInOverview(winCard.addr, wsRowItem.wsId, winCard.nextWsEntry.wsId, -1, "", monColItem.monName, winCard.nextWsEntry.isNew);
+                                                                        else
+                                                                            Hypr.placeWindowInOverview(winCard.addr, wsRowItem.wsId, win.nextNewWsId, -1, "", monColItem.monName, true);
+                                                                    } else {
+                                                                        if (winCard.toplevel?.wayland) winCard.toplevel.wayland.close();
+                                                                        else if (winCard.addr) Hypr.closeWindow(winCard.addr);
+                                                                    }
+                                                                    searchInput.forceActiveFocus();
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+
+                                                // Title below the preview
+                                                RowLayout {
+                                                    id: footer
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    anchors.bottom: parent.bottom
+                                                    width: Math.min(implicitWidth, parent.width)
+                                                    height: 26
+                                                    spacing: 8
+
+                                                    Image {
+                                                        visible: winCard.iconSource !== ""
+                                                        source: winCard.iconSource
+                                                        Layout.preferredWidth: 22
+                                                        Layout.preferredHeight: 22
+                                                        sourceSize.width: 44
+                                                        sourceSize.height: 44
+                                                        asynchronous: true
+                                                    }
+                                                    Icon {
+                                                        visible: winCard.iconSource === ""
+                                                        icon: "web_asset"
+                                                        size: 20
+                                                        color: Theme.textDim
+                                                    }
+                                                    StyledText {
+                                                        Layout.fillWidth: true
+                                                        Layout.maximumWidth: winCard.width - 40
+                                                        text: winCard.toplevel?.title || win.appNameFor(winCard.toplevel)
+                                                        font.pixelSize: 14
+                                                        font.weight: winCard.isWinSelected ? Font.Medium : Font.Normal
+                                                        color: winCard.isWinSelected ? Theme.text : Theme.textDim
+                                                        elide: Text.ElideRight
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Horizontal insertion bar when dragging inside a stacked column.
+                                    Rectangle {
+                                        visible: win.isDragging
+                                                 && win.dropMode === "stack"
+                                                 && win.dropMonId === monColItem.monId
+                                                 && win.dropWsId === wsRowItem.wsId
+                                                 && win.dropTargetCol === colItem.modelData.realColIdx
+                                        z: 10
+                                        x: 4
+                                        y: Math.max(0, Math.min(colItem.height - height, win.dropBarY - height / 2))
+                                        width: colItem.width - 8
+                                        height: 4
+                                        radius: 2
+                                        color: Theme.accent
+                                    }
+                                }
+                            }
+                        }
+
+                        // Vertical insertion bar between columns.
+                        Rectangle {
+                            visible: win.isDragging
+                                     && win.dropMode === "column"
+                                     && win.dropMonId === monColItem.monId
+                                     && win.dropWsId === wsRowItem.wsId
+                            z: 10
+                            x: Math.max(0, Math.min(colStrip.contentWidth - width, colRow.x + win.dropBarX - width / 2))
+                            y: 0
+                            width: 4
+                            height: colStrip.cardH
+                            radius: 2
+                            color: Theme.accent
+                        }
+                    }
+                }
+
+                // ---- filter field ----
+                Rectangle {
+                    id: searchPill
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 64
+                    width: Math.min(440, parent.width - 48)
+                    height: 44
+                    radius: 22
+                    color: Theme.overviewBg
+                    border.width: 1
+                    border.color: searchInput.activeFocus && searchInput.text !== "" ? Theme.accentLine : Theme.alpha(Theme.text, 0.10)
+
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 16
+                        anchors.rightMargin: 8
+                        spacing: 10
+
+                        Icon { icon: "search"; size: 20; color: Theme.textFaint }
+
+                        TextInput {
+                            id: searchInput
+                            Layout.fillWidth: true
+                            color: Theme.text
+                            font.family: Theme.fontFamily
+                            font.pixelSize: 14
+                            selectionColor: Theme.accent
+                            selectedTextColor: Theme.fgOnAccent
+                            clip: true
+                            onTextChanged: {
+                                win.query = text;
+                                win.selectedWinIdx = 0;
+                            }
+
+                            // ←/→ (Tab) windows, ↑/↓ workspaces, Alt+↑/↓ monitors, Enter go.
+                            Keys.onPressed: event => {
+                                const alt = (event.modifiers & (Qt.AltModifier | Qt.ControlModifier)) !== 0;
+                                if (event.key === Qt.Key_Escape) {
+                                    if (win.isDragging) win.clearDragState();
+                                    else win.close();
+                                    event.accepted = true;
+                                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                                    win.activateCurrentSelection();
+                                    event.accepted = true;
+                                } else if (alt && (event.key === Qt.Key_Down || event.key === Qt.Key_Up)) {
+                                    win.moveMonitorSelection(event.key === Qt.Key_Down ? 1 : -1);
+                                    event.accepted = true;
+                                } else if (event.key === Qt.Key_Down || event.key === Qt.Key_PageDown) {
+                                    win.moveWorkspaceSelection(1);
+                                    event.accepted = true;
+                                } else if (event.key === Qt.Key_Up || event.key === Qt.Key_PageUp) {
+                                    win.moveWorkspaceSelection(-1);
+                                    event.accepted = true;
+                                } else if (event.key === Qt.Key_Right || event.key === Qt.Key_Tab) {
+                                    win.moveWindowSelection(1);
+                                    event.accepted = true;
+                                } else if (event.key === Qt.Key_Left || event.key === Qt.Key_Backtab) {
+                                    win.moveWindowSelection(-1);
+                                    event.accepted = true;
+                                }
+                            }
+
+                            StyledText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                visible: !searchInput.text
+                                text: "Type to filter windows"
+                                font.pixelSize: 14
+                                color: Theme.textFaint
+                                elide: Text.ElideRight
+                            }
+                        }
+
+                        IconButton {
+                            visible: searchInput.text !== ""
+                            icon: "close"
+                            implicitWidth: 28
+                            implicitHeight: 28
+                            iconSize: 16
+                            onClicked: searchInput.text = ""
                         }
                     }
                 }
@@ -1690,90 +1572,52 @@ Scope {
                     height: win.dragGhostH
                     x: Math.max(0, Math.min(slideContainer.width - width, win.dragX - win.dragHotspotX))
                     y: Math.max(0, Math.min(slideContainer.height - height, win.dragY - win.dragHotspotY))
-                    radius: Theme.radiusM
-                    color: Theme.alpha(Theme.primary, 0.96)
+                    radius: 14
+                    color: Theme.alpha(Theme.bg, 0.96)
                     border.width: 2
                     border.color: Theme.accent
                     opacity: 0.95
-                    scale: 1.03
 
-                    ColumnLayout {
+                    ClippingRectangle {
                         anchors.fill: parent
-                        anchors.margins: 6
-                        spacing: 4
+                        anchors.margins: 3
+                        radius: 11
+                        color: Theme.bg
 
-                        ClippingRectangle {
-                            Layout.fillWidth: true
-                            Layout.fillHeight: true
-                            radius: Theme.radiusS
-                            color: Theme.bg
-
-                            ScreencopyView {
-                                id: ghostPreview
-                                anchors.fill: parent
-                                captureSource: win.dragToplevel?.wayland ?? null
-                                live: true
-                                paintCursor: false
-                            }
-
-                            Icon {
-                                anchors.centerIn: parent
-                                visible: !ghostPreview.hasContent
-                                icon: "web_asset"
-                                size: 30
-                                color: Theme.textDim
-                            }
-
-                            Rectangle {
-                                visible: win.dragTargetBadge !== ""
-                                anchors.top: parent.top
-                                anchors.right: parent.right
-                                anchors.margins: 6
-                                implicitWidth: ghostBadgeLbl.implicitWidth + 14
-                                implicitHeight: 22
-                                radius: 11
-                                color: Theme.accent
-
-                                StyledText {
-                                    id: ghostBadgeLbl
-                                    anchors.centerIn: parent
-                                    text: win.dragTargetBadge
-                                    font.pixelSize: Theme.fontSizeSmall - 1
-                                    font.weight: Font.Bold
-                                    color: Theme.accentText
-                                }
-                            }
+                        ScreencopyView {
+                            id: ghostPreview
+                            anchors.fill: parent
+                            captureSource: win.dragToplevel?.wayland ?? null
+                            live: true
+                            paintCursor: false
                         }
 
-                        RowLayout {
-                            Layout.fillWidth: true
-                            implicitHeight: 20
-                            spacing: 6
+                        Icon {
+                            anchors.centerIn: parent
+                            visible: !ghostPreview.hasContent
+                            icon: "web_asset"
+                            size: 30
+                            color: Theme.textDim
+                        }
+                    }
 
-                            Image {
-                                visible: win.dragIconSource !== ""
-                                source: win.dragIconSource
-                                Layout.preferredWidth: 14
-                                Layout.preferredHeight: 14
-                                sourceSize.width: 28
-                                sourceSize.height: 28
-                                asynchronous: true
-                            }
+                    Rectangle {
+                        visible: win.dragTargetBadge !== ""
+                        anchors.top: parent.top
+                        anchors.right: parent.right
+                        anchors.margins: 8
+                        implicitWidth: ghostBadgeLbl.implicitWidth + 16
+                        implicitHeight: 24
+                        radius: 12
+                        color: Theme.accent
 
-                            Icon {
-                                visible: win.dragIconSource === ""
-                                icon: "web_asset"
-                                size: 14
-                                color: Theme.accent
-                            }
-
-                            StyledText {
-                                Layout.fillWidth: true
-                                text: win.dragTitle
-                                font.pixelSize: Theme.fontSizeSmall
-                                font.weight: Font.DemiBold
-                                elide: Text.ElideRight
-                            }
+                        StyledText {
+                            id: ghostBadgeLbl
+                            anchors.centerIn: parent
+                            text: win.dragTargetBadge
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                            color: Theme.fgOnAccent
                         }
                     }
                 }
