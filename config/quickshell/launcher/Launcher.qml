@@ -370,20 +370,64 @@ Scope {
                 onClicked: root.open = false
             }
 
+            // ---- scope chips and frequent apps ----
+            readonly property var scopes: [
+                { id: "apps", prefix: "", icon: "apps", label: "All" },
+                { id: "calc", prefix: "=", label: "= Calc" },
+                { id: "run", prefix: ">", label: "> Run" },
+                { id: "emoji", prefix: ":", label: ": Emoji" },
+                { id: "shell", prefix: "!", label: "! Shell" },
+                { id: "web", prefix: "?", label: "? Web" }
+            ]
+            function setScope(prefix: string) {
+                const body = search.text.replace(/^[=>:!/@?]\s*/, "");
+                search.text = prefix + body;
+                search.focusInput();
+            }
+            // Up to four most-launched desktop apps, shown while the query is empty.
+            readonly property var frequent: {
+                if (mode !== "apps" || query.trim() !== "") return [];
+                return apps.filter(e => (root.usage[e.id] || 0) > 0).slice(0, 4);
+            }
+            function launchEntry(e) {
+                root.bump(e.id);
+                if (e.runInTerminal && e.command && e.command.length > 0) {
+                    const termArgs = ["kitty"];
+                    if (e.workingDirectory) termArgs.push("--directory", e.workingDirectory);
+                    termArgs.push("-e");
+                    Quickshell.execDetached(termArgs.concat(e.command));
+                } else {
+                    e.execute();
+                }
+                root.open = false;
+            }
+            // Muted tile colors for shell entries, picked by a stable hash of the id.
+            readonly property var tileColors: ["#4F6E9F", "#5B7F6A", "#8A6F4E", "#7A5E86", "#4E7D86", "#86605E"]
+            function tileColor(id: string): color {
+                let h = 0;
+                for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+                return tileColors[Math.abs(h) % tileColors.length];
+            }
+            function kindTag(kind: string): string {
+                return kind === "app" ? "App" : kind === "shell" ? "Shell" : kind === "run" ? "Command"
+                     : kind === "calc" ? "Calc" : kind === "web" ? "Web" : "";
+            }
+
             Rectangle {
                 id: box
-                width: Math.min(640, win.width - 2 * Theme.spaceL)
-                height: column.implicitHeight + 2 * Theme.spaceS
+                width: Math.min(660, win.width - 2 * Theme.spaceL)
+                height: column.implicitHeight
                 anchors.horizontalCenter: parent.horizontalCenter
-                y: Math.round(win.height * 0.16)
-                radius: Theme.radiusM
+                y: Math.min(120, Math.round(win.height * 0.13))
+                radius: 26
                 color: Theme.popupBg
                 border.color: Theme.popupBorder
                 border.width: Theme.popupBorderWidth
+                clip: true
 
                 property bool entered: false
                 opacity: entered ? 1.0 : 0.0
-                scale: entered ? 1.0 : 0.96
+                scale: entered ? 1.0 : 0.97
                 transformOrigin: Item.Top
                 transform: Translate {
                     y: box.entered ? 0 : -10
@@ -398,146 +442,317 @@ Scope {
 
                 ColumnLayout {
                     id: column
-                    anchors.fill: parent
-                    anchors.margins: Theme.spaceS
-                    spacing: Theme.spaceXs
+                    width: parent.width
+                    spacing: 0
 
-                    TextField {
-                        id: search
+                    // Frameless search field
+                    Item {
                         Layout.fillWidth: true
-                        implicitHeight: 44
-                        placeholder: "Search apps · ! shell · = calc · > cmd · : emoji · ? web"
-                        input.font.pixelSize: Theme.fontSizeLarge
-                        Component.onCompleted: { text = root.initialQuery; focusInput(); }
+                        implicitHeight: 60
 
-                        input.Keys.onPressed: e => {
-                            const ctrl = e.modifiers & Qt.ControlModifier;
-                            if (e.key === Qt.Key_Escape) {
-                                if (win.previousQuery !== "") {
-                                    const prev = win.previousQuery;
-                                    win.previousQuery = "";
-                                    search.text = prev;
-                                } else {
-                                    root.open = false;
+                        RowLayout {
+                            anchors.fill: parent
+                            anchors.leftMargin: 22
+                            anchors.rightMargin: 16
+                            spacing: 13
+
+                            Icon { icon: "search"; size: 22; color: Theme.textDim }
+
+                            TextField {
+                                id: search
+                                Layout.fillWidth: true
+                                implicitHeight: 40
+                                color: "transparent"
+                                border.width: 0
+                                input.anchors.leftMargin: 0
+                                input.font.pixelSize: 17
+                                placeholder: "Search apps, settings, commands…"
+                                Component.onCompleted: { text = root.initialQuery; focusInput(); }
+
+                                input.Keys.onPressed: e => {
+                                    const ctrl = e.modifiers & Qt.ControlModifier;
+                                    if (e.key === Qt.Key_Escape) {
+                                        if (win.previousQuery !== "") {
+                                            const prev = win.previousQuery;
+                                            win.previousQuery = "";
+                                            search.text = prev;
+                                        } else {
+                                            root.open = false;
+                                        }
+                                        e.accepted = true;
+                                    }
+                                    else if (e.key === Qt.Key_Down || (e.key === Qt.Key_Tab && !(e.modifiers & Qt.ShiftModifier)) || (ctrl && e.key === Qt.Key_J)) { win.move(1); e.accepted = true; }
+                                    else if (e.key === Qt.Key_Up || e.key === Qt.Key_Backtab || (ctrl && e.key === Qt.Key_K)) { win.move(-1); e.accepted = true; }
+                                    else if (e.key === Qt.Key_PageDown) { win.move(5); e.accepted = true; }
+                                    else if (e.key === Qt.Key_PageUp) { win.move(-5); e.accepted = true; }
+                                    else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
+                                        win.activate(list.currentIndex, e.modifiers & Qt.ShiftModifier);
+                                        e.accepted = true;
+                                    }
                                 }
-                                e.accepted = true;
                             }
-                            else if (e.key === Qt.Key_Down || (e.key === Qt.Key_Tab && !(e.modifiers & Qt.ShiftModifier)) || (ctrl && e.key === Qt.Key_J)) { win.move(1); e.accepted = true; }
-                            else if (e.key === Qt.Key_Up || e.key === Qt.Key_Backtab || (ctrl && e.key === Qt.Key_K)) { win.move(-1); e.accepted = true; }
-                            else if (e.key === Qt.Key_PageDown) { win.move(5); e.accepted = true; }
-                            else if (e.key === Qt.Key_PageUp) { win.move(-5); e.accepted = true; }
-                            else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) {
-                                win.activate(list.currentIndex, e.modifiers & Qt.ShiftModifier);
-                                e.accepted = true;
+                        }
+
+                        Rectangle {
+                            anchors.bottom: parent.bottom
+                            width: parent.width
+                            height: 1
+                            color: Theme.alpha(Theme.text, 0.07)
+                        }
+                    }
+
+                    // Scope chips
+                    Flow {
+                        Layout.fillWidth: true
+                        Layout.leftMargin: 20
+                        Layout.rightMargin: 20
+                        Layout.topMargin: 12
+                        Layout.bottomMargin: 6
+                        spacing: 6
+
+                        Repeater {
+                            model: win.scopes
+                            delegate: Rectangle {
+                                id: chip
+                                required property var modelData
+                                readonly property bool active: win.mode === modelData.id
+                                implicitWidth: chipRow.implicitWidth + 24
+                                implicitHeight: 32
+                                radius: 16
+                                color: active ? Theme.accent
+                                     : chipMouse.containsMouse ? Theme.componentHover : Theme.component
+                                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                                RowLayout {
+                                    id: chipRow
+                                    anchors.centerIn: parent
+                                    spacing: 6
+                                    Icon {
+                                        visible: chip.modelData.icon !== undefined
+                                        icon: chip.modelData.icon ?? ""
+                                        size: 16
+                                        color: chip.active ? Theme.fgOnAccent : Theme.textDim
+                                    }
+                                    StyledText {
+                                        text: chip.modelData.label
+                                        font.pixelSize: 12
+                                        font.weight: chip.active ? Font.DemiBold : Font.Medium
+                                        color: chip.active ? Theme.fgOnAccent : Theme.textDim
+                                    }
+                                }
+                                MouseArea {
+                                    id: chipMouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: win.setScope(chip.modelData.prefix)
+                                }
                             }
                         }
                     }
 
-                    ListView {
-                        id: list
-                        visible: count > 0
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: Math.min(count, 8) * 52 + Math.max(0, Math.min(count, 8) - 1) * spacing
-                        clip: true
-                        spacing: 2
-                        model: win.results
-                        boundsBehavior: Flickable.StopAtBounds
-                        highlightMoveDuration: 0
-                        keyNavigationEnabled: false
+                        Layout.leftMargin: 18
+                        Layout.rightMargin: 18
+                        Layout.topMargin: 10
+                        Layout.bottomMargin: 18
+                        spacing: 10
 
-                        delegate: Rectangle {
-                            id: row
-                            required property var modelData
-                            required property int index
-                            readonly property bool selected: ListView.isCurrentItem
-                            width: ListView.view.width
-                            height: 52
-                            radius: Theme.radiusS
-                            color: selected ? Theme.componentHover : mouse.containsMouse ? Theme.component : "transparent"
-
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: Theme.spaceXs
-                                anchors.rightMargin: Theme.spaceXs
-                                spacing: Theme.spaceXs
-
-                                IconImage {
-                                    id: appIcon
-                                    visible: row.modelData.kind === "app"
-                                    implicitSize: 32
-                                    asynchronous: true
-                                    // Some .desktop files point at icon files that don't exist; fall back once.
-                                    property bool failed: false
-                                    property string entryIcon: row.modelData.kind === "app" ? (row.modelData.entry?.icon ?? "") : ""
-                                    onEntryIconChanged: failed = false
-                                    onStatusChanged: if (status === Image.Error) failed = true
-                                    source: {
-                                        if (row.modelData.kind !== "app") return "";
-                                        if (failed) return Quickshell.iconPath("application-x-executable");
-                                        const i = entryIcon;
-                                        return i.startsWith("/") ? "file://" + i : Quickshell.iconPath(i, "application-x-executable");
-                                    }
-                                }
-                                Text {
-                                    visible: row.modelData.kind === "emoji"
-                                    text: row.modelData.char ?? ""
-                                    font.family: "Noto Color Emoji"
-                                    font.pixelSize: 26
-                                    Layout.preferredWidth: 32
-                                    horizontalAlignment: Text.AlignHCenter
-                                }
-                                Icon {
-                                    visible: row.modelData.kind !== "app" && row.modelData.kind !== "emoji"
-                                    icon: row.modelData.icon ?? ""
-                                    size: 28
-                                    Layout.preferredWidth: 32
-                                    color: Theme.accent
-                                }
-                                ColumnLayout {
+                        // ---- Frequent ----
+                        StyledText {
+                            visible: win.frequent.length > 0
+                            Layout.leftMargin: 4
+                            text: "FREQUENT"
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: 0.6
+                            color: Theme.textFaint
+                        }
+                        GridLayout {
+                            visible: win.frequent.length > 0
+                            Layout.fillWidth: true
+                            Layout.bottomMargin: 4
+                            columns: 4
+                            columnSpacing: 10
+                            Repeater {
+                                model: win.frequent
+                                delegate: Rectangle {
+                                    id: freq
+                                    required property var modelData
                                     Layout.fillWidth: true
-                                    spacing: 0
-                                    StyledText {
-                                        Layout.fillWidth: true
-                                        text: row.modelData.title
-                                        elide: Text.ElideRight
-                                        color: row.selected ? Theme.accent : Theme.text
-                                        font.pixelSize: row.modelData.kind === "calc" ? Theme.fontSizeTitle : Theme.fontSize
-                                        font.weight: row.modelData.kind === "calc" ? Font.Bold : Font.Normal
+                                    Layout.preferredWidth: 1
+                                    implicitHeight: 82
+                                    radius: Theme.radiusM
+                                    color: freqMouse.containsMouse ? Theme.componentHover : Theme.component
+                                    border.width: 1
+                                    border.color: freqMouse.containsMouse ? Theme.accentLine : "transparent"
+                                    Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                                    ColumnLayout {
+                                        anchors.centerIn: parent
+                                        width: parent.width - 16
+                                        spacing: 7
+                                        IconImage {
+                                            Layout.alignment: Qt.AlignHCenter
+                                            implicitSize: 34
+                                            asynchronous: true
+                                            source: {
+                                                const i = freq.modelData.icon ?? "";
+                                                return i.startsWith("/") ? "file://" + i : Quickshell.iconPath(i, "application-x-executable");
+                                            }
+                                        }
+                                        StyledText {
+                                            Layout.fillWidth: true
+                                            horizontalAlignment: Text.AlignHCenter
+                                            text: freq.modelData.name
+                                            font.pixelSize: 12
+                                            font.weight: Font.Medium
+                                            elide: Text.ElideRight
+                                        }
                                     }
-                                    StyledText {
-                                        Layout.fillWidth: true
-                                        visible: text !== ""
-                                        text: row.modelData.subtitle
-                                        elide: Text.ElideRight
-                                        font.pixelSize: Theme.fontSizeSmall
-                                        color: Theme.textDim
+                                    MouseArea {
+                                        id: freqMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: win.launchEntry(freq.modelData)
                                     }
                                 }
-                                StyledText {
-                                    visible: row.selected
-                                    text: "↵"
-                                    color: Theme.textDim
-                                }
-                            }
-
-                            MouseArea {
-                                id: mouse
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onEntered: list.currentIndex = row.index
-                                onClicked: win.activate(row.index, false)
                             }
                         }
-                    }
 
-                    StyledText {
-                        visible: list.count === 0 && win.query !== ""
-                        Layout.fillWidth: true
-                        Layout.margins: Theme.spaceXs
-                        horizontalAlignment: Text.AlignHCenter
-                        text: "No results"
-                        color: Theme.textDim
+                        StyledText {
+                            visible: list.count > 0
+                            Layout.leftMargin: 4
+                            text: win.mode === "apps" ? (win.query.trim() === "" ? "APPLICATIONS" : "RESULTS")
+                                : win.mode === "shell" ? "SHELL" : win.mode === "emoji" ? "EMOJI"
+                                : win.mode === "calc" ? "CALCULATOR" : win.mode === "run" ? "COMMAND" : "WEB"
+                            font.pixelSize: 11
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: 0.6
+                            color: Theme.textFaint
+                        }
+
+                        ListView {
+                            id: list
+                            visible: count > 0
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Math.min(count, win.frequent.length > 0 ? 5 : 7) * 50 + Math.max(0, Math.min(count, win.frequent.length > 0 ? 5 : 7) - 1) * spacing
+                            clip: true
+                            spacing: 3
+                            model: win.results
+                            boundsBehavior: Flickable.StopAtBounds
+                            highlightMoveDuration: 0
+                            keyNavigationEnabled: false
+
+                            delegate: Rectangle {
+                                id: row
+                                required property var modelData
+                                required property int index
+                                readonly property bool selected: ListView.isCurrentItem
+                                width: ListView.view.width
+                                height: 50
+                                radius: Theme.radiusS
+                                color: selected ? Theme.alpha(Theme.text, 0.12) : mouse.containsMouse ? Theme.alpha(Theme.text, 0.06) : "transparent"
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 12
+                                    spacing: 13
+
+                                    Item {
+                                        implicitWidth: 36
+                                        implicitHeight: 36
+
+                                        IconImage {
+                                            id: appIcon
+                                            anchors.centerIn: parent
+                                            visible: row.modelData.kind === "app"
+                                            implicitSize: 34
+                                            asynchronous: true
+                                            // Some .desktop files point at icon files that don't exist; fall back once.
+                                            property bool failed: false
+                                            property string entryIcon: row.modelData.kind === "app" ? (row.modelData.entry?.icon ?? "") : ""
+                                            onEntryIconChanged: failed = false
+                                            onStatusChanged: if (status === Image.Error) failed = true
+                                            source: {
+                                                if (row.modelData.kind !== "app") return "";
+                                                if (failed) return Quickshell.iconPath("application-x-executable");
+                                                const i = entryIcon;
+                                                return i.startsWith("/") ? "file://" + i : Quickshell.iconPath(i, "application-x-executable");
+                                            }
+                                        }
+                                        Text {
+                                            anchors.centerIn: parent
+                                            visible: row.modelData.kind === "emoji"
+                                            text: row.modelData.char ?? ""
+                                            font.family: "Noto Color Emoji"
+                                            font.pixelSize: 26
+                                        }
+                                        // Colored square with a glyph for shell entries, commands, calc and web.
+                                        Rectangle {
+                                            anchors.fill: parent
+                                            visible: row.modelData.kind !== "app" && row.modelData.kind !== "emoji"
+                                            radius: 10
+                                            color: row.modelData.kind === "shell" ? win.tileColor(row.modelData.id ?? "")
+                                                 : row.modelData.kind === "calc" ? "#5B7F6A"
+                                                 : row.modelData.kind === "web" ? "#4E7D86"
+                                                 : "#2E323C"
+                                            Icon {
+                                                anchors.centerIn: parent
+                                                icon: row.modelData.icon ?? ""
+                                                size: 20
+                                                color: "#F4F6FA"
+                                            }
+                                        }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 1
+                                        StyledText {
+                                            Layout.fillWidth: true
+                                            text: row.modelData.title
+                                            elide: Text.ElideRight
+                                            font.pixelSize: row.modelData.kind === "calc" ? 18 : 14
+                                            font.weight: row.modelData.kind === "calc" ? Font.DemiBold : Font.Medium
+                                        }
+                                        StyledText {
+                                            Layout.fillWidth: true
+                                            visible: text !== ""
+                                            text: row.modelData.subtitle
+                                            elide: Text.ElideRight
+                                            font.pixelSize: 12
+                                            color: Theme.textDim
+                                        }
+                                    }
+                                    StyledText {
+                                        visible: text !== ""
+                                        text: win.kindTag(row.modelData.kind)
+                                        font.pixelSize: 12
+                                        color: Theme.textFaint
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: mouse
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onEntered: list.currentIndex = row.index
+                                    onClicked: win.activate(row.index, false)
+                                }
+                            }
+                        }
+
+                        StyledText {
+                            visible: list.count === 0 && win.query !== ""
+                            Layout.fillWidth: true
+                            Layout.margins: Theme.spaceXs
+                            horizontalAlignment: Text.AlignHCenter
+                            text: "No results"
+                            font.pixelSize: 13
+                            color: Theme.textDim
+                        }
                     }
                 }
             }
