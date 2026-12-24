@@ -31,7 +31,7 @@ function vpn
     set -l argc (count $argv)
     if test $argc -eq 0
         sudo tailscale set --exit-node=
-    else if test -- "$argv[1]" = none
+    else if test "$argv[1]" = none
         sudo tailscale set --exit-node=
     else if string match -qr '^-' -- "$argv[1]"
         echo "Invalid exit node: $argv[1]" >&2
@@ -69,7 +69,7 @@ function pm
 end
 
 function cm
-    if test (count $argv) -eq 1; and test -- "$argv[1]" = 0 -o "$argv[1]" = 1
+    if test (count $argv) -eq 1; and test "$argv[1]" = 0 -o "$argv[1]" = 1
         printf '%s\n' "$argv[1]" | sudo tee /sys/bus/platform/drivers/ideapad_acpi/VPC2004:00/conservation_mode
     else
         echo "Usage: cm <0|1>" >&2
@@ -79,10 +79,10 @@ end
 
 function screenoff
     set -l current_state (tr -d '[:space:]' < /sys/class/graphics/fb0/blank 2>/dev/null)
-    if test -- "$current_state" = 0
+    if test "$current_state" = 0
         echo 1 | sudo tee /sys/class/graphics/fb0/blank
         echo "Turning screen off"
-    else if test -- "$current_state" = 1
+    else if test "$current_state" = 1
         echo 0 | sudo tee /sys/class/graphics/fb0/blank
         echo "Turning screen on"
     else
