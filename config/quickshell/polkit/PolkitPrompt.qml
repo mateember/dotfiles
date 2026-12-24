@@ -28,7 +28,7 @@ Scope {
             screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0] ?? null
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
-            color: Qt.rgba(0.024, 0.027, 0.04, 0.45)
+            color: Qt.rgba(0.03, 0.03, 0.035, 0.42)
 
             WlrLayershell.namespace: "hcs-polkit"
             WlrLayershell.layer: WlrLayer.Overlay

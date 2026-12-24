@@ -30,34 +30,24 @@ Singleton {
     readonly property int revision: _revision
     readonly property var _settingKeys: Object.keys(defaultSettings())
 
-    // "Glass": the default look. Tinted translucent panels over Hyprland's layer blur,
-    // one hairline border, a single muted-blue accent and calm status colors.
+    // "Glass": the default look. Neutral graphite translucent panels over Hyprland's layer
+    // blur, one hairline border, a single soft-blue accent and calm status colors.
     function defaultSettings(): var {
-        return Object.assign(cosmicDarkSettings(), {
-            accent: "#8FB0E6",
-            accentHover: "#7A9DD6",
-            accentPressed: "#4F6E9F",
-            fgOnAccent: "#0D1626",
+        return Object.assign(cosmicDarkSettings(), glassSurfaces(), {
+            accent: "#9DB3D6",
+            accentHover: "#8BA2C7",
+            accentPressed: "#5E7398",
+            fgOnAccent: "#121926",
             autoAccentDerived: true,
 
-            bg: "#11131A",
-            primary: "#1A1D26",
-            secondary: "#232733",
-            text: "#E6E9F0",
-            textStrong: "#F4F6FA",
-            textDim: "#ADE6E9F0",
             surfaceTint: "#FFFFFF",
-            surfaceStrength: 0.66,
             borderColor: "#FFFFFF",
             borderAlpha: 0.10,
-            componentBorder: "#8A90A0",
-            bgDivider: "#2A2E38",
-            primaryDivider: "#323642",
 
             button: "#24FFFFFF",
             buttonHover: "#33FFFFFF",
             buttonPressed: "#1AFFFFFF",
-            iconButtonOn: "#C8CCD6",
+            iconButtonOn: "#CDCED3",
             iconButtonHover: "#17FFFFFF",
             iconButtonPressed: "#24FFFFFF",
 
@@ -65,10 +55,10 @@ Singleton {
             success: "#8CCFA6",
             warning: "#E6BE82",
 
-            widgetsOpacity: 0.64,
-            barOpacity: 0.50,
-            notificationsOpacity: 0.64,
-            osdOpacity: 0.64,
+            widgetsOpacity: 0.70,
+            barOpacity: 0.56,
+            notificationsOpacity: 0.70,
+            osdOpacity: 0.70,
             barBorderWidth: 1,
             popupBorderWidth: 1,
 
@@ -85,6 +75,22 @@ Singleton {
             barFontSize: 15,
             barIconSize: 20
         });
+    }
+
+    // Glass surface colors: near-neutral graphite (a trace of cool tint), lighter than v2.
+    function glassSurfaces(): var {
+        return {
+            bg: "#212227",
+            primary: "#2A2B31",
+            secondary: "#34353B",
+            text: "#ECEDF0",
+            textStrong: "#F8F8FA",
+            textDim: "#B3ECEDF0",
+            surfaceStrength: 0.78,
+            componentBorder: "#8E9099",
+            bgDivider: "#3A3B41",
+            primaryDivider: "#42434A"
+        };
     }
 
     // The original COSMIC Dark look (former default), kept as a built-in preset.
@@ -350,7 +356,7 @@ Singleton {
     }
 
     readonly property var curatedAccents: [
-        { hex: "#8FB0E6", name: "Glass Blue" },
+        { hex: "#9DB3D6", name: "Glass Blue" },
         { hex: "#9CC7A4", name: "Sage" },
         { hex: "#DDBB8A", name: "Sand" },
         { hex: "#D9A0A8", name: "Clay" },
@@ -881,7 +887,7 @@ Singleton {
 
     function buildPayload(): var {
         return {
-            version: 2,
+            version: 3,
             activeProfileId: root.activeProfileId,
             current: sanitizeSettings(root.current),
             profiles: root.userProfiles.map(p => ({
@@ -940,7 +946,7 @@ Singleton {
         root.activeProfileId = profileById(wantedId) ? wantedId : "default";
 
         const fileVersion = Number(d.version) || 1;
-        root._migrated = fileVersion < 2;
+        root._migrated = fileVersion < 3;
         if (fileVersion < 2 && root.activeProfileId === "default") {
             // v1 "default" meant COSMIC Dark. Untouched v1 defaults move to Glass;
             // customized ones keep their values under the COSMIC Dark profile.
@@ -952,6 +958,29 @@ Singleton {
         } else {
             const active = profileById(root.activeProfileId);
             root.current = sanitizeSettings(active ? active.settings : defaultSettings());
+        }
+
+        // v2 -> v3: the Glass surfaces moved from a dark blue tint to neutral graphite. Keep the
+        // user's accent and other tweaks; only swap surfaces that still match the v2 values.
+        if (fileVersion < 3 && root.activeProfileId === "default"
+                && String(root.current.bg).toUpperCase() === "#11131A") {
+            const patch = Object.assign({}, root.current, glassSurfaces());
+            if (String(root.current.accent).toUpperCase() === "#8FB0E6") {
+                const d = defaultSettings();
+                patch.accent = d.accent;
+                patch.accentHover = d.accentHover;
+                patch.accentPressed = d.accentPressed;
+                patch.fgOnAccent = d.fgOnAccent;
+            }
+            if (String(root.current.iconButtonOn).toUpperCase() === "#C8CCD6") patch.iconButtonOn = "#CDCED3";
+            if (Math.abs(Number(root.current.widgetsOpacity) - 0.64) < 0.005 && Math.abs(Number(root.current.barOpacity) - 0.50) < 0.005) {
+                const d = defaultSettings();
+                patch.widgetsOpacity = d.widgetsOpacity;
+                patch.barOpacity = d.barOpacity;
+                patch.notificationsOpacity = d.notificationsOpacity;
+                patch.osdOpacity = d.osdOpacity;
+            }
+            root.current = sanitizeSettings(patch);
         }
 
         root.loadedFromFile = true;
