@@ -93,10 +93,16 @@ Item {
             }
         }
 
+        // Center the glyph's em box (Material Symbols draw each icon centered in a square em
+        // that ends at the baseline) inside the round end of the fill. Centering the line box
+        // instead leaves the icon about 1px high.
         Icon {
+            id: levelIcon
             visible: root.icon !== ""
-            x: Math.round((parent.height - size) / 2) + 1
-            anchors.verticalCenter: parent.verticalCenter
+            x: Math.round((parent.height - size) / 2)
+            y: Math.round((parent.height - size) / 2 - (baselineOffset - size))
+            verticalAlignment: Text.AlignTop
+            horizontalAlignment: Text.AlignLeft
             icon: root.icon
             filled: true
             size: 17
