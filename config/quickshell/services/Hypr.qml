@@ -38,8 +38,17 @@ Singleton {
     property bool overviewSwiping: false
     property real overviewProgress: 0.0
     property real _swipeStartProgress: 0.0
+    property string overviewScreen: ""
+
+    function _captureOverviewScreen() {
+        root.overviewScreen = Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? "";
+    }
 
     function openOverview() {
+        if (!root.overviewOpen && !root.overviewSwiping)
+            root._captureOverviewScreen();
+        WidgetHistory.clear();
+        Popups.closeModals("overview");
         root.overviewSwiping = false;
         root.overviewOpen = true;
         root.overviewProgress = 1.0;
@@ -617,6 +626,11 @@ Singleton {
                 const arg = parts[2] ?? "0";
                 const swipeDist = 180.0;
                 if (phase === "start") {
+                    if (!root.overviewOpen) {
+                        root._captureOverviewScreen();
+                        WidgetHistory.clear();
+                        Popups.closeModals("overview");
+                    }
                     root._swipeStartProgress = root.overviewOpen ? 1.0 : 0.0;
                     root.overviewSwiping = true;
                     const dy = parseFloat(arg) || 0;
@@ -625,8 +639,8 @@ Singleton {
                     const dy = parseFloat(arg) || 0;
                     root.overviewProgress = Math.max(0.0, Math.min(1.0, root._swipeStartProgress + dy / swipeDist));
                 } else if (phase === "finish") {
-                    root.overviewSwiping = false;
                     if (arg === "cancel") {
+                        root.overviewSwiping = false;
                         root.overviewProgress = root.overviewOpen ? 1.0 : 0.0;
                     } else {
                         const dy = parseFloat(arg) || 0;

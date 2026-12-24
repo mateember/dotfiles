@@ -51,7 +51,7 @@ Scope {
         PanelWindow {
             id: win
 
-            readonly property string preferredScreen: QuickSettingsState.targetScreen || (Hyprland.focusedMonitor?.name ?? "")
+            readonly property string preferredScreen: QuickSettingsState.targetScreen
             screen: Quickshell.screens.find(s => s.name === preferredScreen) ?? Quickshell.screens[0] ?? null
             visible: !QuickSettingsState.asWindow && (root.open || root.cardOpacity > 0)
             color: "transparent"

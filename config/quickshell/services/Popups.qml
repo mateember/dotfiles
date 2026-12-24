@@ -16,6 +16,22 @@ Singleton {
     property string current: ""
     property bool asWindow: false
     property bool fromQuickSettings: false
+    property bool launcherOpen: false
+
+    signal closeLauncherRequested()
+
+    // Close all modal overlays/popups except the named one ("popup", "quicksettings",
+    // "launcher", "overview", "capture", "snip", or "" for all).
+    // Preserves WidgetHistory; callers starting a fresh top-level flow clear it themselves.
+    function closeModals(except: string) {
+        const keep = except || "";
+        if (keep !== "popup" && root.current !== "") root.hide();
+        if (keep !== "quicksettings" && QuickSettingsState.open) QuickSettingsState.hide();
+        if (keep !== "overview" && (Hypr.overviewOpen || Hypr.overviewSwiping)) Hypr.closeOverview();
+        if (keep !== "capture" && Recorder.overlayOpen) Recorder.hideOverlay();
+        if (keep !== "snip" && (Snip.active || Snip.capturing)) Snip.cancel();
+        if (keep !== "launcher") root.closeLauncherRequested();
+    }
 
     function barIdFor(popupId: string): string {
         const name = popupId.split("@")[0];
@@ -27,6 +43,7 @@ Singleton {
     }
 
     function applyOpen(id: string, winMode: bool, fromQs: bool) {
+        root.closeModals("popup");
         if (root.current !== "" && root.current !== id)
             root.current = "";
         root.asWindow = winMode;

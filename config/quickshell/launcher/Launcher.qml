@@ -20,13 +20,25 @@ Scope {
 
     property bool open: false
     property string initialQuery: ""
+    property string openScreenName: ""
     property var usage: ({})     // desktop entry id → launch count
     property string pendingShellId: ""
     property string pendingScreen: ""
 
     readonly property string usageFile: Quickshell.statePath("launcher-usage.json")
 
-    function toggle() { root.open = !root.open; }
+    function openLauncher(initialQ: string) {
+        root.openScreenName = Hyprland.focusedMonitor?.name ?? Quickshell.screens[0]?.name ?? "";
+        root.initialQuery = initialQ || "";
+        WidgetHistory.clear();
+        Popups.closeModals("launcher");
+        root.open = true;
+    }
+
+    function toggle() {
+        if (root.open) root.open = false;
+        else root.openLauncher("");
+    }
 
     function bump(id: string) {
         const u = Object.assign({}, root.usage);
@@ -71,14 +83,30 @@ Scope {
         }
     }
 
-    onOpenChanged: if (!open) root.initialQuery = ""
+    onOpenChanged: {
+        Popups.launcherOpen = open;
+        if (!open) root.initialQuery = "";
+    }
+
+    Connections {
+        target: Popups
+        function onCloseLauncherRequested() {
+            if (root.open) root.open = false;
+        }
+    }
 
     IpcHandler {
         target: "launcher"
-        function toggle(): void { root.initialQuery = ""; root.toggle(); }
-        function emoji(): void { root.initialQuery = root.open ? "" : ":"; root.toggle(); }
-        function shell(): void { root.initialQuery = root.open ? "" : "!"; root.toggle(); }
-        function open(): void { root.initialQuery = ""; root.open = true; }
+        function toggle(): void { root.toggle(); }
+        function emoji(): void {
+            if (root.open) root.open = false;
+            else root.openLauncher(":");
+        }
+        function shell(): void {
+            if (root.open) root.open = false;
+            else root.openLauncher("!");
+        }
+        function open(): void { root.openLauncher(""); }
         function close(): void { root.initialQuery = ""; root.open = false; }
     }
 
@@ -102,7 +130,7 @@ Scope {
         PanelWindow {
             id: win
 
-            screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0] ?? null
+            screen: Quickshell.screens.find(s => s.name === root.openScreenName) ?? Quickshell.screens[0] ?? null
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             color: "transparent"
