@@ -325,6 +325,14 @@ ColumnLayout {
                 }
             }
             SettingsRow {
+                title: "Tint panels with accent"
+                subtitle: "Give panel backgrounds a trace of the accent color"
+                Toggle {
+                    checked: Boolean(ThemeConfig.current.tintSurfaces)
+                    onToggled: ThemeConfig.setTintSurfaces(!ThemeConfig.current.tintSurfaces)
+                }
+            }
+            SettingsRow {
                 title: "Panel opacity"
                 subtitle: "Glass tint behind the bar, popups and panels"
                 StyledSlider {

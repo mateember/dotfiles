@@ -27,7 +27,7 @@ hl.config({
             size = 6,
             passes = 3,
             noise = 0.012,
-            vibrancy = 0.12,
+            vibrancy = 0.22,
         },
 
         shadow = {
