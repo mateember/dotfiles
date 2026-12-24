@@ -51,16 +51,6 @@ BarButton {
         }
     }
 
-    component SectionLabel: StyledText {
-        Layout.fillWidth: true
-        Layout.leftMargin: 8
-        Layout.topMargin: 6
-        Layout.bottomMargin: 2
-        font.pixelSize: 12
-        font.weight: Font.Medium
-        color: Theme.textFaint
-    }
-
     Popup {
         id: pop
         name: "volume"
