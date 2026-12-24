@@ -12,7 +12,10 @@ Singleton {
     id: root
 
     property bool ready: false
-    readonly property string stateFile: Quickshell.statePath("weather-config.json")
+    property bool passiveMode: Config.passiveMode
+    property bool _migratedLegacy: false
+    readonly property string stateFile: Config.sharedStatePath("weather-config.json")
+    readonly property string legacyStateFile: Quickshell.statePath("weather-config.json")
 
     signal locationConfigChanged()
     signal sourceConfigChanged()
@@ -301,6 +304,7 @@ Singleton {
     }
 
     function save() {
+        if (root.passiveMode) return;
         const payload = {
             dataSource: root.dataSource,
             autoLocate: root.autoLocate,
@@ -328,10 +332,10 @@ Singleton {
         store.setText(JSON.stringify(payload, null, 2));
     }
 
-    function loadJson(raw: string) {
+    function loadJson(raw: string): bool {
         try {
             const d = JSON.parse(raw);
-            if (!d || typeof d !== "object") return;
+            if (!d || typeof d !== "object") return false;
             if (d.dataSource === "hybrid" || d.dataSource === "openmeteo") root.dataSource = d.dataSource;
             if (typeof d.autoLocate === "boolean") root.autoLocate = d.autoLocate;
             if (typeof d.locationName === "string" && d.locationName.trim() !== "") root.locationName = d.locationName;
@@ -358,23 +362,47 @@ Singleton {
             root.barItems = mergeList(d.barItems, root.defaultBarItems);
             root.popupSections = mergeList(d.popupSections, root.defaultPopupSections);
             root.detailTiles = mergeList(d.detailTiles, root.defaultDetailTiles);
+            return true;
         } catch (e) {
             console.warn("WeatherConfig: could not parse config:", e);
+            return false;
         }
     }
 
     Process {
-        running: true
-        command: ["mkdir", "-p", Quickshell.stateDir, Quickshell.cacheDir]
+        running: !root.passiveMode
+        command: ["mkdir", "-p", Config.sharedStateDir, Config.sharedCacheDir]
     }
 
     FileView {
         id: store
         path: root.stateFile
         atomicWrites: true
+        watchChanges: root.passiveMode
         printErrors: false
+        onFileChanged: if (root.passiveMode) reload()
         onLoaded: {
             root.loadJson(text());
+            root.ready = true;
+        }
+        onLoadFailed: {
+            if (!root.passiveMode && !root._migratedLegacy && root.legacyStateFile && root.legacyStateFile !== root.stateFile) {
+                root._migratedLegacy = true;
+                legacyStore.path = root.legacyStateFile;
+            } else {
+                root.ready = true;
+            }
+        }
+    }
+
+    FileView {
+        id: legacyStore
+        path: ""
+        printErrors: false
+        onLoaded: {
+            if (root.loadJson(text())) {
+                root.save();
+            }
             root.ready = true;
         }
         onLoadFailed: root.ready = true
