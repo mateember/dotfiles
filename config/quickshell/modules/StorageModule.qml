@@ -61,7 +61,7 @@ BarButton {
                     }
                     Toggle {
                         checked: Storage.autoMount
-                        onToggled: Storage.autoMount = !Storage.autoMount
+                        onToggled: Storage.setAutoMount(!Storage.autoMount)
                     }
                 }
 
