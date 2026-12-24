@@ -1,7 +1,7 @@
 import QtQuick
 import qs
 
-// COSMIC toggle switch. `checked` is display-only; clicking emits toggled().
+// Toggle switch. `checked` is display-only; clicking emits toggled().
 Item {
     id: root
 
@@ -10,13 +10,13 @@ Item {
     signal toggled()
 
     implicitWidth: 40
-    implicitHeight: 22
+    implicitHeight: 24
     opacity: enabled ? 1 : 0.4
 
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: root.checked ? Theme.accent : Theme.button
+        color: root.checked ? Theme.accent : Theme.alpha(Theme.text, 0.16)
         Behavior on color { ColorAnimation { duration: Theme.animFast } }
 
         Rectangle {
@@ -25,7 +25,7 @@ Item {
             radius: width / 2
             anchors.verticalCenter: parent.verticalCenter
             x: root.checked ? parent.width - width - 3 : 3
-            color: root.checked ? Theme.fgOnAccent : Theme.textStrong
+            color: root.checked ? Theme.fgOnAccent : Theme.mix(Theme.textStrong, Theme.bg, 0.08)
             Behavior on x { NumberAnimation { duration: Theme.animFast; easing.type: Easing.OutCubic } }
         }
     }

@@ -148,6 +148,8 @@ Singleton {
     property int radiusM: 16
     property int radiusL: 32
     property int radiusXl: 160
+    // Bar dropdown popups sit between card (M) and panel (L) rounding.
+    readonly property int radiusPopup: Math.round((radiusM + radiusL) / 2)
 
     // ---- window gaps (v2/gaps = (0, 3)) ----
     property int gapInner: 3

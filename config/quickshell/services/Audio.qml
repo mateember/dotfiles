@@ -68,6 +68,37 @@ Singleton {
         return node.description || node.nickname || node.name;
     }
 
+    // Short device label for lists: ALSA nodes repeat the sound card name in their description
+    // ("Meteor Lake-P HD Audio Controller Speaker"), so prefer the port/profile name there.
+    function deviceLabel(node): string {
+        if (!node) return "None";
+        const p = node.properties || {};
+        if (String(node.name || "").startsWith("alsa_")) {
+            const short = p["device.profile.description"] || node.nickname || "";
+            if (short) return String(short).replace(/ (Output|Input)$/, "");
+        }
+        return nodeName(node);
+    }
+
+    // Material Symbols name for a device node (sink or source).
+    function deviceIcon(node): string {
+        if (!node) return "speaker";
+        const n = String(node.name || "");
+        const d = String(node.description || "");
+        if (n.startsWith("bluez_")) return node.isSink ? "headphones" : "headset_mic";
+        if (/hdmi|displayport/i.test(n + d)) return "tv";
+        if (/headphone|headset/i.test(d)) return "headphones";
+        if (/usb/i.test(n)) return node.isSink ? "speaker" : "mic_external_on";
+        return node.isSink ? "laptop" : "mic";
+    }
+
+    // Icon theme name for an application stream, or "" when the app sets none.
+    function streamIconName(node): string {
+        const p = node?.properties;
+        if (!p) return "";
+        return p["application.icon-name"] || p["application.process.binary"] || "";
+    }
+
     // Volume/mute of tracked nodes are only live while tracked.
     PwObjectTracker {
         objects: root.sinks.concat(root.sources, root.streams)

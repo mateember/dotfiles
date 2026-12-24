@@ -19,6 +19,8 @@ Item {
     property string icon: ""
     property bool iconClickable: false
     property bool dimmed: false     // level look only: faded fill (e.g. muted), still interactive
+    property color fillColor: Theme.accent         // default look only
+    property color handleColor: Theme.accent       // default look only
     readonly property real fraction: Math.max(0, Math.min(1, (value - from) / (to - from)))
     readonly property bool dragging: mouse.pressed
 
@@ -51,7 +53,7 @@ Item {
             width: root.fraction * parent.width
             height: parent.height
             radius: parent.radius
-            color: Theme.accent
+            color: root.fillColor
         }
     }
 
@@ -63,7 +65,7 @@ Item {
         width: 16
         height: 16
         radius: 8
-        color: Theme.accent
+        color: root.handleColor
         border.color: Theme.bg
         border.width: 2
         scale: mouse.pressed ? 1.15 : 1

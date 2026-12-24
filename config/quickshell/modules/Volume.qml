@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Services.Pipewire
+import Quickshell.Widgets
 import qs
 import qs.components
 import qs.services
@@ -17,50 +19,58 @@ BarButton {
 
     Icon { icon: Audio.icon }
 
+    // Level slider with the percentage on the right; tapping the icon toggles mute.
     component VolumeRow: RowLayout {
         id: row
         property PwNode node
         property string icon
         property string mutedIcon
+        readonly property bool muted: row.node?.audio?.muted ?? false
         Layout.fillWidth: true
-        spacing: Theme.spaceXs
-        IconButton {
-            icon: (row.node?.audio?.muted ?? false) ? row.mutedIcon : row.icon
-            onClicked: if (row.node?.audio) row.node.audio.muted = !row.node.audio.muted
-        }
+        Layout.leftMargin: 4
+        Layout.rightMargin: 4
+        spacing: 8
         StyledSlider {
             Layout.fillWidth: true
+            level: true
+            icon: row.muted ? row.mutedIcon : row.icon
+            iconClickable: true
+            dimmed: row.muted
             to: Audio.maxVolume
             value: row.node?.audio?.volume ?? 0
-            enabled: !(row.node?.audio?.muted ?? true)
             onMoved: v => Audio.setNodeVolume(row.node, v)
+            onIconClicked: if (row.node?.audio) row.node.audio.muted = !row.node.audio.muted
         }
         StyledText {
-            text: Math.round((row.node?.audio?.volume ?? 0) * 100) + "%"
-            Layout.preferredWidth: 44
+            text: row.muted ? "Off" : Math.round((row.node?.audio?.volume ?? 0) * 100) + "%"
+            Layout.preferredWidth: 34
             horizontalAlignment: Text.AlignRight
+            font.pixelSize: 12
             font.features: { "tnum": 1 }
+            color: Theme.textDim
         }
     }
 
     component SectionLabel: StyledText {
         Layout.fillWidth: true
-        font.pixelSize: Theme.fontSizeSmall
-        color: Theme.textDim
+        Layout.leftMargin: 8
+        Layout.topMargin: 6
+        Layout.bottomMargin: 2
+        font.pixelSize: 12
+        font.weight: Font.Medium
+        color: Theme.textFaint
     }
 
     Popup {
         id: pop
         name: "volume"
         anchorItem: root
-        contentWidth: 360
+        contentWidth: 280
 
         contentComponent: Component {
             ColumnLayout {
                 id: volContent
-                spacing: Theme.spaceXs
-                property bool outputsOpen: false
-                property bool inputsOpen: false
+                spacing: 6
 
                 PopupHeader {
                     title: "Sound"
@@ -68,61 +78,124 @@ BarButton {
                     IconButton { icon: "settings"; onClicked: { Popups.close(); SettingsState.openPage("sound", ""); } }
                 }
 
-                SectionLabel { text: "Output · " + Audio.nodeName(Audio.sink) }
                 VolumeRow { node: Audio.sink; icon: "volume_up"; mutedIcon: "volume_off" }
-
-                SectionLabel { text: "Input · " + Audio.nodeName(Audio.source); visible: !!Audio.source }
                 VolumeRow { node: Audio.source; icon: "mic"; mutedIcon: "mic_off"; visible: !!Audio.source }
 
-                Separator {}
-
-                ListItem {
-                    icon: volContent.outputsOpen ? "expand_less" : "expand_more"
-                    text: "Output device"
-                    subtext: Audio.nodeName(Audio.sink)
-                    onClicked: volContent.outputsOpen = !volContent.outputsOpen
-                }
-                Repeater {
-                    model: volContent.outputsOpen ? Audio.sinks : []
-                    delegate: ListItem {
-                        required property PwNode modelData
-                        icon: "speaker"
-                        Layout.leftMargin: Theme.spaceM
-                        text: Audio.nodeName(modelData)
-                        highlighted: modelData === Audio.sink
-                        onClicked: Audio.setDefaultSink(modelData)
+                SectionLabel { text: "Output" }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Repeater {
+                        model: Audio.sinks
+                        delegate: ListItem {
+                            id: dev
+                            required property PwNode modelData
+                            readonly property bool current: modelData === Audio.sink
+                            icon: Audio.deviceIcon(modelData)
+                            text: Audio.deviceLabel(modelData)
+                            onClicked: Audio.setDefaultSink(modelData)
+                            Icon {
+                                visible: dev.current
+                                icon: "check"
+                                size: 19
+                                color: Theme.accentInk
+                            }
+                            StyledText {
+                                visible: !dev.current && String(dev.modelData?.name ?? "").startsWith("bluez_")
+                                text: "Bluetooth"
+                                font.pixelSize: 12
+                                color: Theme.textFaint
+                            }
+                        }
                     }
                 }
 
-                ListItem {
-                    visible: Audio.sources.length > 0
-                    icon: volContent.inputsOpen ? "expand_less" : "expand_more"
-                    text: "Input device"
-                    subtext: Audio.nodeName(Audio.source)
-                    onClicked: volContent.inputsOpen = !volContent.inputsOpen
-                }
-                Repeater {
-                    model: volContent.inputsOpen ? Audio.sources : []
-                    delegate: ListItem {
-                        required property PwNode modelData
-                        icon: "mic"
-                        Layout.leftMargin: Theme.spaceM
-                        text: Audio.nodeName(modelData)
-                        highlighted: modelData === Audio.source
-                        onClicked: Audio.setDefaultSource(modelData)
+                SectionLabel { text: "Input"; visible: Audio.sources.length > 1 }
+                ColumnLayout {
+                    visible: Audio.sources.length > 1
+                    Layout.fillWidth: true
+                    spacing: 0
+                    Repeater {
+                        model: Audio.sources.length > 1 ? Audio.sources : []
+                        delegate: ListItem {
+                            id: dev
+                            required property PwNode modelData
+                            readonly property bool current: modelData === Audio.source
+                            icon: Audio.deviceIcon(modelData)
+                            text: Audio.deviceLabel(modelData)
+                            onClicked: Audio.setDefaultSource(modelData)
+                            Icon {
+                                visible: dev.current
+                                icon: "check"
+                                size: 19
+                                color: Theme.accentInk
+                            }
+                            StyledText {
+                                visible: !dev.current && String(dev.modelData?.name ?? "").startsWith("bluez_")
+                                text: "Bluetooth"
+                                font.pixelSize: 12
+                                color: Theme.textFaint
+                            }
+                        }
                     }
                 }
 
-                Separator { visible: Audio.streams.length > 0 }
-                SectionLabel { text: "Applications"; visible: Audio.streams.length > 0 }
+                SectionLabel { text: "Apps"; visible: Audio.streams.length > 0 }
                 Repeater {
                     model: Audio.streams
-                    delegate: ColumnLayout {
+                    delegate: RowLayout {
+                        id: app
                         required property PwNode modelData
+                        readonly property bool muted: modelData?.audio?.muted ?? false
                         Layout.fillWidth: true
-                        spacing: 0
-                        StyledText { text: Audio.nodeName(modelData); elide: Text.ElideRight; Layout.fillWidth: true }
-                        VolumeRow { node: modelData; icon: "volume_up"; mutedIcon: "volume_off" }
+                        Layout.leftMargin: 8
+                        Layout.rightMargin: 12
+                        implicitHeight: 36
+                        spacing: 10
+
+                        Item {
+                            implicitWidth: 24
+                            implicitHeight: 24
+                            readonly property string iconPath: {
+                                const n = Audio.streamIconName(app.modelData);
+                                return n ? Quickshell.iconPath(n, true) : "";
+                            }
+                            IconImage {
+                                id: appIcon
+                                anchors.fill: parent
+                                visible: parent.iconPath !== "" && status === Image.Ready
+                                source: parent.iconPath
+                                asynchronous: true
+                            }
+                            Rectangle {
+                                anchors.fill: parent
+                                visible: !appIcon.visible
+                                radius: 7
+                                color: Theme.componentHover
+                                Icon { anchors.centerIn: parent; icon: "graphic_eq"; size: 15; color: Theme.textDim }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: if (app.modelData?.audio) app.modelData.audio.muted = !app.muted
+                            }
+                        }
+                        StyledText {
+                            Layout.preferredWidth: 72
+                            text: Audio.nodeName(app.modelData)
+                            font.pixelSize: 13
+                            color: app.muted ? Theme.textFaint : Theme.text
+                            elide: Text.ElideRight
+                        }
+                        StyledSlider {
+                            Layout.fillWidth: true
+                            to: Audio.maxVolume
+                            value: app.modelData?.audio?.volume ?? 0
+                            opacity: app.muted ? 0.45 : 1
+                            fillColor: Theme.textDim
+                            handleColor: Theme.textStrong
+                            onMoved: v => Audio.setNodeVolume(app.modelData, v)
+                        }
                     }
                 }
             }
