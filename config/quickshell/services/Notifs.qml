@@ -33,10 +33,23 @@ Singleton {
 
     readonly property bool running: loader.item !== null
 
-    function toggleDnd() { persist.dnd = !persist.dnd; }
+    property bool _prefsLoaded: false
+    property bool _pendingPrefsSave: false
+    property bool _dndChangedPreLoad: false
+
+    function toggleDnd() {
+        persist.dnd = !persist.dnd;
+        if (!root._prefsLoaded) root._dndChangedPreLoad = true;
+        savePrefs();
+    }
     function setAutoDndFullscreen(v: bool) { root.autoDndFullscreen = v; savePrefs(); }
     function setAutoDndScreenshare(v: bool) { root.autoDndScreenshare = v; savePrefs(); }
-    function setDefaultTimeoutSec(v: real) { root.defaultTimeoutSec = Math.max(2, Math.min(12, Math.round(v * 2) / 2)); savePrefs(); }
+    function setDefaultTimeoutSec(v: real) {
+        const clamped = Math.max(2, Math.min(12, Math.round(v * 2) / 2));
+        if (root.defaultTimeoutSec === clamped) return;
+        root.defaultTimeoutSec = clamped;
+        scheduleSavePrefs();
+    }
 
     function isAppMuted(appName: string): bool {
         const key = (appName || "").trim().toLowerCase();
@@ -63,14 +76,40 @@ Singleton {
         }
     }
 
+    function scheduleSavePrefs() {
+        root._pendingPrefsSave = true;
+        if (!root._prefsLoaded) return;
+        prefsSaveTimer.restart();
+    }
+
     function savePrefs() {
+        prefsSaveTimer.stop();
+        if (!root._prefsLoaded) {
+            root._pendingPrefsSave = true;
+            return;
+        }
+        root._pendingPrefsSave = false;
         prefsStore.setText(JSON.stringify({
+            dnd: root.dnd,
             autoDndFullscreen: root.autoDndFullscreen,
             autoDndScreenshare: root.autoDndScreenshare,
             mutedApps: root.mutedApps,
             knownApps: root.knownApps,
             defaultTimeoutSec: root.defaultTimeoutSec
         }, null, 2));
+    }
+
+    Timer {
+        id: prefsSaveTimer
+        interval: 300
+        repeat: false
+        onTriggered: root.savePrefs()
+    }
+
+    Component.onDestruction: {
+        if (root._prefsLoaded && (prefsSaveTimer.running || root._pendingPrefsSave)) {
+            root.savePrefs();
+        }
     }
 
     FileView {
@@ -82,13 +121,30 @@ Singleton {
             try {
                 const d = JSON.parse(text());
                 if (d && typeof d === "object") {
+                    if (d.dnd !== undefined && !root._dndChangedPreLoad) persist.dnd = Boolean(d.dnd);
                     if (d.autoDndFullscreen !== undefined) root.autoDndFullscreen = Boolean(d.autoDndFullscreen);
                     if (d.autoDndScreenshare !== undefined) root.autoDndScreenshare = Boolean(d.autoDndScreenshare);
                     if (Array.isArray(d.mutedApps)) root.mutedApps = d.mutedApps.map(s => String(s).toLowerCase());
-                    if (Array.isArray(d.knownApps)) root.knownApps = d.knownApps.map(s => String(s));
+                    if (Array.isArray(d.knownApps)) {
+                        const merged = d.knownApps.map(s => String(s));
+                        for (const a of root.knownApps) {
+                            if (!merged.some(m => m.toLowerCase() === a.toLowerCase())) merged.push(a);
+                        }
+                        root.knownApps = merged.sort((a, b) => a.localeCompare(b));
+                    }
                     if (d.defaultTimeoutSec !== undefined) root.defaultTimeoutSec = Math.max(2, Math.min(12, Number(d.defaultTimeoutSec) || 4.5));
                 }
-            } catch (e) {}
+            } catch (e) {
+                console.warn("Notifs: failed to parse", prefsStore.path, e);
+            }
+            root._prefsLoaded = true;
+            root._dndChangedPreLoad = false;
+            if (root._pendingPrefsSave) root.savePrefs();
+        }
+        onLoadFailed: {
+            root._prefsLoaded = true;
+            root._dndChangedPreLoad = false;
+            if (root._pendingPrefsSave) root.savePrefs();
         }
     }
 
