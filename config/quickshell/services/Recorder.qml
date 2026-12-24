@@ -105,10 +105,12 @@ Singleton {
     }
 
     function stopRecording() {
-        Quickshell.execDetached(["bash", root.scriptPath, "stop"]);
         if (recProc.running) {
+            if (!root.recording)
+                Quickshell.execDetached(["bash", root.scriptPath, "stop"]);
             recProc.signal(2);
         } else {
+            Quickshell.execDetached(["bash", root.scriptPath, "stop"]);
             root.recording = false;
             root.starting = false;
         }
