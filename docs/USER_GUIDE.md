@@ -62,7 +62,7 @@ The shell is built with **Qt 6 / QML** via Quickshell and styled after **COSMIC 
 
 Invoke `IpcHandler` targets on the main shell with `qs ipc call <target> <method> [args]`:
 
-- **Bar popups**: `bar toggle <name>` / `bar openWindow <name>` / `bar back` / `bar close` (e.g. `volume`, `network`, `bluetooth`, `clipboard`, `weather`, `calendar`, `background`, `display`, `layout`, `media`, `battery`, `stats`, `nightlight`, `caffeine`, `storage`, `privacy`, `notifications`, `power`)
+- **Bar popups**: `bar toggle <name>` / `bar openWindow <name>` / `bar back` / `bar close` (e.g. `volume`, `network`, `bluetooth`, `clipboard`, `weather`, `calendar`, `background`, `display`, `layout`, `media`, `battery`, `stats`, `nightlight`, `caffeine`, `storage`, `privacy`, `notifications`)
 - **Overlays & panels**: `launcher toggle|emoji|shell|open|close`, `overview toggle|open|close`, `quicksettings toggle|open|close`, `capture toggle|open|recordMenu|close|shot <mode>|snip <mode>`
 - **Shortcut targets**: `clipboard toggle`, `notifications toggle`, `power toggle`, `picker color`
 - **System & appearance**: `wallpaper next|prev|togglePause|setMode <m>|setFolder <p>|setImage <p>|setScene <id>|setPalette <id>|setSolidColor <hex>|screenUrls`, `nightlight toggle|auto|on|off`, `powerprofile cycle|saver|balanced|performance|auto`, `kbd cycle|toggle|set <level>`, `workspaces focus <selector>`
@@ -88,14 +88,14 @@ qs -p ~/.config/quickshell/lock.qml ipc call lock <lock|lockForSleep|wakeFromSle
 |---|---|---|
 | `SUPER + Space` | **App Launcher** | Search apps, evaluate math (`=`), run commands (`>`), search emojis (`:`), or open shell applets (`!`). |
 | `SUPER + Tab` / `SUPER + W` | **Overview** | Niri-style workspace overview showing all active monitors side-by-side (or a centered stack on single monitor), with live previews, cross-monitor search filter, drag-and-drop reordering across monitors/workspaces/columns (including monitor headers and per-monitor new workspaces), keyboard navigation (`Alt+←/→` between monitors), and close/move controls. |
-| `SUPER + ,` (Comma) | **Quick Settings** | Control center dropdown with quick tiles, volume/brightness sliders, and media controls. |
-| `SUPER + N` | **Notification Center** | Notification history, Do Not Disturb toggle, and media playback card. |
+| `SUPER + ,` (Comma) | **Quick Settings** | Control center dropdown: battery header with capture/settings/power buttons, two pages of split tiles (swipe sideways, `←`/`→`, or click the dots), white volume/mic/brightness sliders (tap the icon to mute), and a compact media row. |
+| `SUPER + N` | **Notification Center** | Notification history grouped per app (swipe a row to dismiss), Do Not Disturb toggle, Clear all. |
 | `SUPER + .` (Period) | **Emoji Picker** | Opens the launcher directly in `:` emoji mode; Enter copies and pastes the emoji (`Shift + Enter` copies only). |
 | `SUPER + SHIFT + C` | **Clipboard History** | `cliphist` manager with search and image previews. |
 | `SUPER + SHIFT + P` | **Color Picker** | `hyprpicker` eyedropper; copies `#RRGGBB` hex to clipboard and shows an OSD preview. |
 | `SUPER + Print` | **Capture Studio** | Interactive screenshot and screen recording overlay. |
 | `SUPER + L` | **Lock Screen** | Locks the session via `loginctl lock-session`. |
-| `SUPER + CTRL + L` | **Power Menu** | Session controls: Lock, Suspend, Log out, Restart, Shut down (keyboard navigable). |
+| `SUPER + CTRL + L` | **Power Menu** | Full-screen session menu: Lock, Suspend, Log out, Restart, Shut down. `←`/`→` to move, `Enter` to run; Log out / Restart / Shut down need a second press or a press-and-hold. |
 | `SUPER + SHIFT + R` | **Restart Shell** | Restarts Quickshell and reloads Hyprland config. |
 | `SUPER + C` | Terminal | Launches `kitty`. |
 | `SUPER + E` | File Manager | Launches a new `nautilus` window (`nautilus --new-window`). |
@@ -195,9 +195,9 @@ The top panel ([`Bar.qml`](file:///home/mate/dotfiles/config/quickshell/bar/Bar.
 | **Bluetooth** | Open Bluetooth menu | Middle: Toggle Bluetooth | Paired devices (with battery % and 2-click right-click forget) plus collapsible scan list. |
 | **Network & VPN** | Open network menu | — | Ethernet status, NetworkManager VPN/WireGuard manager (with inline password prompt), and Wi-Fi list. |
 | **Battery** | Open battery menu | — | Charge/health status, IdeaPad conservation mode toggle (`80%` ↔ `100%` charge limit), TLP power mode selector (`Power Saver` / `Balanced` / `Performance`) with `Auto` reset pill, `60/120 Hz` toggle, and session-only blur toggle. |
-| **Notifications** | Open notification center | Middle: Toggle Do Not Disturb | App-grouped expandable notification stacks, inline reply (`inline-reply`), swipe-to-dismiss toasts with countdown bar, Smart Auto-DND, and media card. |
+| **Notifications** | Open notification center | Middle: Toggle Do Not Disturb | App-grouped expandable notification stacks, inline reply (`inline-reply`), top-center toasts with Reply / action pills, swipe-to-dismiss with countdown line, and Smart Auto-DND. |
 | **Quick Settings** | Open Quick Settings | — | Equivalent to `SUPER + ,`. |
-| **Power Menu** | Open power menu | — | Equivalent to `SUPER + CTRL + L` (two-click confirm for Log out / Restart / Shut down). |
+| **Power Menu** | Open power menu | — | Equivalent to `SUPER + CTRL + L` (press twice or hold to confirm Log out / Restart / Shut down). |
 
 ---
 
