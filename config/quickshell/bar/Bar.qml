@@ -7,8 +7,8 @@ import qs
 import qs.modules
 import qs.services
 
-// Top panel for one screen. COSMIC panel look: floating pill with a 4 px gap
-// (anchor_gap), 0.66 opacity background, XS size.
+// Top panel for one screen: a floating translucent pill over Hyprland's layer blur,
+// with three zones (left / center / right) and hairlines between module groups.
 // Modules, their visibility and their order come from services/BarConfig.qml.
 PanelWindow {
     id: root
@@ -114,9 +114,22 @@ PanelWindow {
             && id !== "quicksettings";
     }
 
+    // Modules of one group sit together; a hairline separates neighbouring groups.
+    function moduleGroup(id: string): int {
+        if (id === "workspaces") return 0;
+        if (id === "stats") return 2;
+        return 1;
+    }
+
     component BarSection: Repeater {
+        id: section
         delegate: Loader {
+            id: slot
             required property string modelData
+            required property int index
+            readonly property bool sepBefore: index > 0
+                && root.moduleGroup(section.model[index - 1]) !== root.moduleGroup(modelData)
+            Layout.leftMargin: sepBefore ? 13 : 0
             readonly property bool barIcons: true
             readonly property bool barShown: (BarConfig.enabledMap[modelData] ?? true) && root.moduleAvailable(modelData)
             readonly property bool popupTargeted: Popups.current !== ""
@@ -125,6 +138,15 @@ PanelWindow {
             visible: barShown
             active: barShown || (root.moduleHasPopup(modelData) && popupTargeted)
             sourceComponent: root.moduleComponent(modelData)
+
+            Rectangle {
+                visible: slot.sepBefore
+                x: -7
+                y: Math.round((slot.height - height) / 2)
+                width: 1
+                height: 16
+                color: Theme.panelBorder
+            }
         }
     }
 
@@ -134,10 +156,10 @@ PanelWindow {
         readonly property bool barIcons: true   // icons inside use Theme.barIconSize
         anchors {
             left: parent.left
-            leftMargin: Theme.barPadding
+            leftMargin: 6
             verticalCenter: parent.verticalCenter
         }
-        spacing: Theme.spaceXxxs
+        spacing: 2
 
         BarSection { model: BarConfig.leftIds }
     }
@@ -147,7 +169,7 @@ PanelWindow {
         id: center
         readonly property bool barIcons: true   // icons inside use Theme.barIconSize
         anchors.centerIn: parent
-        spacing: Theme.spaceXxxs
+        spacing: 2
 
         BarSection { model: BarConfig.centerIds }
     }
@@ -158,10 +180,10 @@ PanelWindow {
         readonly property bool barIcons: true   // icons inside use Theme.barIconSize
         anchors {
             right: parent.right
-            rightMargin: Theme.barPadding
+            rightMargin: 6
             verticalCenter: parent.verticalCenter
         }
-        spacing: 0
+        spacing: 2
 
         BarSection { model: BarConfig.rightIds }
     }
