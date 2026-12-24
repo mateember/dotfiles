@@ -132,15 +132,36 @@ Singleton {
 
     // ---- Apply & Persist Overrides ----
 
+    property bool _stateLoaded: false
+    property bool _backingUpState: false
+    property bool _pendingSave: false
+    property bool _pendingImmediateSave: false
+    property var _earlyOverrides: ({})
+    property bool _earlyCapsOsdChanged: false
+    property bool _earlyCapsOsdVal: true
+
     function setOverride(key: string, val) {
         const next = Object.assign({}, root.overrides);
         next[key] = val;
         root.overrides = next;
+        if (!root._stateLoaded) {
+            const early = Object.assign({}, root._earlyOverrides);
+            early[key] = { set: true, val: val };
+            root._earlyOverrides = early;
+        }
         scheduleSave();
     }
 
     function clearOverride(key: string) {
-        if (!(key in root.overrides)) return;
+        if (!root._stateLoaded) {
+            const early = Object.assign({}, root._earlyOverrides);
+            early[key] = { set: false };
+            root._earlyOverrides = early;
+        }
+        if (!(key in root.overrides)) {
+            if (!root._stateLoaded) scheduleSave();
+            return;
+        }
         const next = Object.assign({}, root.overrides);
         delete next[key];
         root.overrides = next;
@@ -183,7 +204,12 @@ Singleton {
             "animations_enabled", "layout", "active_border", "inactive_border"
         ];
         const next = Object.assign({}, root.overrides);
-        for (const k of keys) delete next[k];
+        const early = !root._stateLoaded ? Object.assign({}, root._earlyOverrides) : null;
+        for (const k of keys) {
+            delete next[k];
+            if (early) early[k] = { set: false };
+        }
+        if (early) root._earlyOverrides = early;
         root.overrides = next;
         _reloadAfterSave(false, false);
     }
@@ -195,7 +221,12 @@ Singleton {
             "kb_layout", "kb_options"
         ];
         const next = Object.assign({}, root.overrides);
-        for (const k of keys) delete next[k];
+        const early = !root._stateLoaded ? Object.assign({}, root._earlyOverrides) : null;
+        for (const k of keys) {
+            delete next[k];
+            if (early) early[k] = { set: false };
+        }
+        if (early) root._earlyOverrides = early;
         root.overrides = next;
         _reloadAfterSave(true, false);
     }
@@ -205,11 +236,55 @@ Singleton {
         _reloadAfterSave(false, true);
     }
 
+    property var _pendingHyprSets: ({})
+
     function hyprSet(luaExpr: string, k: string, v: string) {
+        const key = String(k || luaExpr);
+        const next = Object.assign({}, root._pendingHyprSets);
+        next[key] = { luaExpr: luaExpr, k: k, v: v };
+        root._pendingHyprSets = next;
+        hyprSetTimer.restart();
+    }
+
+    function _flushHyprSets() {
+        if (hyprSetProc.running) return;
+        const batch = root._pendingHyprSets;
+        const keys = Object.keys(batch);
+        if (keys.length === 0) return;
+        root._pendingHyprSets = {};
         if (Hypr.lua) {
-            Quickshell.execDetached(["hyprctl", "eval", luaExpr]);
+            const stmts = [];
+            for (const key of keys) {
+                const expr = batch[key].luaExpr;
+                if (expr) stmts.push(expr);
+            }
+            if (stmts.length === 0) return;
+            hyprSetProc.command = ["timeout", "3", "hyprctl", "eval", stmts.join("; ")];
+            hyprSetProc.running = true;
         } else {
-            Quickshell.execDetached(["hyprctl", "keyword", k, v]);
+            const cmds = [];
+            for (const key of keys) {
+                if (batch[key].k) cmds.push("keyword " + batch[key].k + " " + batch[key].v);
+            }
+            if (cmds.length === 0) return;
+            hyprSetProc.command = ["timeout", "3", "hyprctl", "--batch", cmds.join(" ; ")];
+            hyprSetProc.running = true;
+        }
+    }
+
+    Timer {
+        id: hyprSetTimer
+        interval: 50
+        repeat: false
+        onTriggered: root._flushHyprSets()
+    }
+
+    Process {
+        id: hyprSetProc
+        onExited: {
+            if (Object.keys(root._pendingHyprSets).length > 0 && !hyprSetTimer.running) {
+                Qt.callLater(() => root._flushHyprSets());
+            }
         }
     }
 
@@ -385,6 +460,10 @@ Singleton {
 
     function setCapsOsdEnabled(on: bool) {
         root.capsOsdEnabled = on;
+        if (!root._stateLoaded) {
+            root._earlyCapsOsdChanged = true;
+            root._earlyCapsOsdVal = on;
+        }
         scheduleSave();
     }
 
@@ -631,16 +710,67 @@ Singleton {
     }
 
     function scheduleSave() {
+        root._pendingSave = true;
+        if (!root._stateLoaded || root._backingUpState) return;
         saveTimer.restart();
     }
 
     function saveNow() {
         saveTimer.stop();
+        if (!root._stateLoaded || root._backingUpState) {
+            root._pendingSave = true;
+            root._pendingImmediateSave = true;
+            return;
+        }
+        root._pendingSave = false;
+        root._pendingImmediateSave = false;
         jsonStore.setText(JSON.stringify({
             overrides: root.overrides,
             capsOsdEnabled: root.capsOsdEnabled
         }, null, 2));
         luaStore.setText(generateLuaOverrides());
+    }
+
+    function _finishStateLoad(d) {
+        let mergedOverrides = {};
+        if (d && typeof d === "object") {
+            if (d.overrides && typeof d.overrides === "object") {
+                mergedOverrides = Object.assign({}, d.overrides);
+            }
+            if (d.capsOsdEnabled !== undefined) {
+                root.capsOsdEnabled = Boolean(d.capsOsdEnabled);
+            }
+        }
+        const earlyKeys = Object.keys(root._earlyOverrides);
+        for (const k of earlyKeys) {
+            const entry = root._earlyOverrides[k];
+            if (entry.set) mergedOverrides[k] = entry.val;
+            else delete mergedOverrides[k];
+        }
+        root._earlyOverrides = {};
+        if (root._earlyCapsOsdChanged) {
+            root.capsOsdEnabled = root._earlyCapsOsdVal;
+            root._earlyCapsOsdChanged = false;
+        }
+        root.overrides = mergedOverrides;
+        if (mergedOverrides.touchpad_sensitivity !== undefined && Number.isFinite(Number(mergedOverrides.touchpad_sensitivity)))
+            root.touchpadSensitivity = Number(mergedOverrides.touchpad_sensitivity);
+        if (root.monitors.length > 0 && Array.isArray(mergedOverrides.monitors)) {
+            root.monitors = root.monitors.map(m => Object.assign({}, m, {
+                vrr: root.resolvedMonitorVrr(m)
+            }));
+        }
+        root._stateLoaded = true;
+        if (root._pendingSave) {
+            if (root._pendingImmediateSave) root.saveNow();
+            else saveTimer.restart();
+        }
+    }
+
+    Component.onDestruction: {
+        if (root._pendingSave && root._stateLoaded && !root._backingUpState) {
+            root.saveNow();
+        }
     }
 
     // ---- Timers & Persistence ----
@@ -677,8 +807,16 @@ Singleton {
     }
 
     Process {
-        running: true
+        running: !Config.passiveMode
         command: ["mkdir", "-p", root.stateDir]
+    }
+
+    Process {
+        id: stateBackupProc
+        onExited: Qt.callLater(() => {
+            root._backingUpState = false;
+            root._finishStateLoad(null);
+        })
     }
 
     FileView {
@@ -689,21 +827,22 @@ Singleton {
         onLoaded: {
             try {
                 const d = JSON.parse(text());
-                if (d && typeof d === "object") {
-                    if (d.overrides && typeof d.overrides === "object") {
-                        root.overrides = d.overrides;
-                        if (d.overrides.touchpad_sensitivity !== undefined && Number.isFinite(Number(d.overrides.touchpad_sensitivity)))
-                            root.touchpadSensitivity = Number(d.overrides.touchpad_sensitivity);
-                        if (root.monitors.length > 0 && Array.isArray(d.overrides.monitors)) {
-                            root.monitors = root.monitors.map(m => Object.assign({}, m, {
-                                vrr: root.resolvedMonitorVrr(m)
-                            }));
-                        }
-                    }
-                    if (d.capsOsdEnabled !== undefined) root.capsOsdEnabled = Boolean(d.capsOsdEnabled);
+                root._finishStateLoad(d);
+            } catch (e) {
+                console.warn("HyprSettings: failed to parse", root.stateFile, e);
+                if (Config.passiveMode) {
+                    root._finishStateLoad(null);
+                    return;
                 }
-            } catch (e) {}
+                root._backingUpState = true;
+                const ts = Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss-zzz");
+                const dst = root.stateFile + ".corrupt-" + ts;
+                console.warn("HyprSettings: backing up corrupt state file to", dst);
+                stateBackupProc.command = ["cp", "--", root.stateFile, dst];
+                stateBackupProc.running = true;
+            }
         }
+        onLoadFailed: root._finishStateLoad(null)
     }
 
     FileView {
