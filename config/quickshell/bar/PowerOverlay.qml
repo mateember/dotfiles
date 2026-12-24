@@ -97,7 +97,7 @@ Scope {
             Rectangle {
                 id: backdrop
                 anchors.fill: parent
-                color: Qt.rgba(0.04, 0.045, 0.06, 0.62)
+                color: Qt.rgba(0.06, 0.06, 0.065, 0.58)
                 opacity: root.shown
                 focus: true
                 Component.onCompleted: forceActiveFocus()

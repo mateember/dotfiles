@@ -11,7 +11,7 @@ ColumnLayout {
     id: root
 
     readonly property var opacityPresets: [
-        { name: "Default",       desc: "Balanced",   w: 0.96, b: 0.66, n: 0.96, o: 0.96 },
+        { name: "Default",       desc: "Balanced",   w: 0.70, b: 0.56, n: 0.70, o: 0.70 },
         { name: "Frosted Glass", desc: "Airy blur",  w: 0.78, b: 0.45, n: 0.85, o: 0.88 },
         { name: "Clear",         desc: "See-through", w: 0.58, b: 0.30, n: 0.70, o: 0.75 },
         { name: "Solid",         desc: "Opaque",     w: 1.00, b: 1.00, n: 1.00, o: 1.00 }
@@ -19,10 +19,10 @@ ColumnLayout {
 
     function matchesPreset(p) {
         const cur = ThemeConfig.current;
-        return Math.abs((cur.widgetsOpacity ?? 0.96) - p.w) < 0.015
-            && Math.abs((cur.barOpacity ?? 0.66) - p.b) < 0.015
-            && Math.abs((cur.notificationsOpacity ?? 0.96) - p.n) < 0.015
-            && Math.abs((cur.osdOpacity ?? 0.96) - p.o) < 0.015;
+        return Math.abs((cur.widgetsOpacity ?? 0.70) - p.w) < 0.015
+            && Math.abs((cur.barOpacity ?? 0.56) - p.b) < 0.015
+            && Math.abs((cur.notificationsOpacity ?? 0.70) - p.n) < 0.015
+            && Math.abs((cur.osdOpacity ?? 0.70) - p.o) < 0.015;
     }
 
     function pct(v) {

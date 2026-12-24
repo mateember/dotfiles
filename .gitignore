@@ -10,3 +10,8 @@ config/nvim/lazy-lock.json
 config/fish/fish_variables
 kiro.txt
 config/nvim/lazy-lock.json
+
+# Generated at runtime by make-cosmic-shell-theme.py (Quickshell ThemeSync)
+/config/Kvantum/CosmicShell/
+/config/qt5ct/colors/CosmicShell.conf
+/config/qt6ct/colors/CosmicShell.conf
