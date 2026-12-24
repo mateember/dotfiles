@@ -31,7 +31,7 @@ BarButton {
     Connections {
         target: Pods
         function onConnectedChanged() {
-            if (!Pods.connected && pop.open && !Popups.asWindow) pop.close();
+            if (!Pods.connected && pop.open && !Popups.asWindow && !Popups.fromQuickSettings) pop.close();
         }
     }
 
@@ -483,8 +483,9 @@ BarButton {
                 ListItem {
                     visible: !Pods.connected && Pods.daemonReachable
                     icon: "bluetooth_connected"
-                    text: "Connect"
-                    onClicked: Pods.connect()
+                    text: Pods.connecting ? "Connecting…" : "Take over AirPods"
+                    enabled: !Pods.connecting
+                    onClicked: Pods.takeOver()
                 }
 
                 ListItem {

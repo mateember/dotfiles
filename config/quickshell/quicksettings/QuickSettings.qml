@@ -294,6 +294,23 @@ Scope {
                                 onDetailClicked: root.openPopup("bluetooth", win.screenName)
                             }
                             QuickTile {
+                                visible: Bt.available && Pods.daemonReachable
+                                icon: Pods.barIcon
+                                title: Pods.connected ? Pods.displayName : "AirPods"
+                                subtitle: Pods.connecting ? "Connecting…"
+                                        : Pods.connected ? (
+                                            (Pods.lowestLevel >= 0 ? `${Pods.lowestLevel}%` : "Connected")
+                                            + (Pods.supportsNoiseControl && Pods.noiseMode !== Pods.noiseUnknown ? ` · ${Pods.noiseModeText}` : "")
+                                        )
+                                        : Pods.lowestLevel >= 0 ? `${Pods.lowestLevel}% · Take over`
+                                        : "Take over"
+                                checked: Pods.connected
+                                enabled: !Pods.connecting
+                                detail: true
+                                onClicked: Pods.connected ? Pods.disconnect() : Pods.takeOver()
+                                onDetailClicked: root.openPopup("pods", win.screenName)
+                            }
+                            QuickTile {
                                 icon: "bedtime"
                                 title: "Night light"
                                 subtitle: NightLight.mode === "auto"

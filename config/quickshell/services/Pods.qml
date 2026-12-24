@@ -62,6 +62,7 @@ Singleton {
     property var headsetBattery: ({ level: -1, charging: false })
 
     property string actionError: ""
+    property bool connecting: false
 
     property var _holds: null
     property var _queue: []
@@ -221,6 +222,9 @@ Singleton {
     function _resetState() {
         root.daemonReachable = false;
         root.connected = false;
+        root.connecting = false;
+        connectTimeoutTimer.stop();
+        btPowerDelayTimer.stop();
         root.deviceName = "";
         root.modelName = "";
         root.modelInt = 0;
@@ -266,6 +270,10 @@ Singleton {
 
         root.daemonReachable = true;
         root.connected = d.connected === true;
+        if (root.connected) {
+            root.connecting = false;
+            connectTimeoutTimer.stop();
+        }
         root.deviceName = String(d.device_name || "");
         root.modelName = String(d.model_name || "");
         root.modelInt = _intOr(d.model_int, 0);
@@ -374,11 +382,30 @@ Singleton {
 
     function connect() {
         if (!daemonReachable) return;
+        root.connecting = true;
+        connectTimeoutTimer.restart();
+        _enqueue(["pods", "do", "connect"], "", null);
+    }
+
+    // Claim the AirPods for this machine (powering Bluetooth on first if needed).
+    function takeOver() {
+        if (Config.passiveMode || !daemonReachable || connected) return;
+        root.actionError = "";
+        root.connecting = true;
+        connectTimeoutTimer.restart();
+        if (!Bt.enabled && Bt.adapter) {
+            Bt.adapter.enabled = true;
+            btPowerDelayTimer.restart();
+            return;
+        }
         _enqueue(["pods", "do", "connect"], "", null);
     }
 
     function disconnect() {
         if (!connected) return;
+        root.connecting = false;
+        connectTimeoutTimer.stop();
+        btPowerDelayTimer.stop();
         _enqueue(["pods", "do", "disconnect"], "", null);
     }
 
@@ -405,6 +432,23 @@ Singleton {
         interval: 5000
         repeat: false
         onTriggered: root.actionError = ""
+    }
+
+    Timer {
+        id: btPowerDelayTimer
+        interval: 1200
+        repeat: false
+        onTriggered: {
+            if (root.daemonReachable && !root.connected)
+                root._enqueue(["pods", "do", "connect"], "", null);
+        }
+    }
+
+    Timer {
+        id: connectTimeoutTimer
+        interval: 16000
+        repeat: false
+        onTriggered: root.connecting = false
     }
 
     FileView {
@@ -447,6 +491,12 @@ Singleton {
         command: []
         stderr: StdioCollector { id: cmdErr; waitForEnd: true }
         onExited: exitCode => {
+            if (cmdProc.command.length >= 3 && cmdProc.command[1] === "do" && cmdProc.command[2] === "connect") {
+                if (exitCode !== 0) {
+                    root.connecting = false;
+                    connectTimeoutTimer.stop();
+                }
+            }
             if (exitCode !== 0) {
                 if (root._holds && root._runningField !== "") {
                     const nextHolds = Object.assign({}, root._holds);
